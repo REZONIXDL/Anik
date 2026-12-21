@@ -44,6 +44,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -155,12 +156,16 @@ private fun Modifier.cardSheen(card: Color, top: Color): Modifier = this.backgro
     Brush.verticalGradient(0.0f to top, 0.16f to card, 1.0f to card)
 )
 
-// ───────── فونت (v3.6: شبنم FD — فارسی، گرد و زیبا؛ SIL OFL، همراه اپ) ─────────
-// اگر فایل شبنم در assets/fonts باشد استفاده می‌شود (بدون نیاز به اینترنت/گوگل)؛
-// نسخه FD یعنی ارقام فارسی در متن‌ها فارسی رندر می‌شوند. وزن‌ها از روی نام فایل
-// خوانده می‌شوند (Light/Regular/Medium/Bold)؛ اگر فایل‌ها نباشند فونت پیش‌فرض.
+// ───────── فونت (v3.8: ایرانیان سنس — تک‌وزن Regular؛ فونت فقط با وزن
+// Normal معرفی می‌شود تا اندروید برای Bold/ExtraBold ضخیم‌سازی خودکار
+// (fake bold) انجام دهد. اگر همان فایل با وزن Bold هم معرفی می‌شد،
+// اندروید فکر می‌کرد فونت واقعاً ضخیم است و تیترها اصلاً ضخیم نمی‌شدند
+// (بررسی‌شده در بایت‌کد Compose 1.7.2: synthesizeTypeface فقط وقتی
+// فعال می‌شود که وزن فونتِ انتخاب‌شده از وزن درخواستی کمتر باشد).
+// حرف لاتین با فونت Inter همراه اپ رندر می‌شود (LocalLatin)؛ مجوز هر دو
+// فونت در assets/fonts/FONT-NOTE.txt. اگر فایلی نباشد فونت پیش‌فرض.
 fun loadFontFamily(ctx: Context): FontFamily {
-    val files = runCatching { ctx.assets.list("fonts")?.filter { it.endsWith(".ttf", true) || it.endsWith(".otf", true) } }
+    val files = runCatching { ctx.assets.list("fonts")?.filter { (it.endsWith(".ttf", true) || it.endsWith(".otf", true)) && !it.startsWith("Inter", true) } }
         .getOrNull().orEmpty()
     if (files.isEmpty()) return FontFamily.Default
     fun weightOf(n: String) = when {
@@ -171,11 +176,43 @@ fun loadFontFamily(ctx: Context): FontFamily {
         n.contains("light", true) -> FontWeight.Light
         else -> FontWeight.Normal
     }
-    val fonts = if (files.size == 1)
-        listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold, FontWeight.ExtraBold)
-            .map { Font("fonts/${files[0]}", ctx.assets, it) }
+    // تک‌فایل: فقط Normal معرفی می‌شود (دلیل بالا)؛ چندفایل: وزن از نام فایل.
+    val fonts = if (files.size == 1) listOf(Font("fonts/${files[0]}", ctx.assets, FontWeight.Normal))
     else files.map { Font("fonts/$it", ctx.assets, weightOf(it)) }
     return FontFamily(fonts)
+}
+
+// فونت لاتین (Inter — OFL): فقط برای متن‌های انگلیسی؛ وزن‌ها واقعی‌اند
+// (Regular/SemiBold/Bold) و نیازی به fake bold ندارند.
+fun loadLatinFamily(ctx: Context): FontFamily {
+    val files = runCatching { ctx.assets.list("fonts")?.filter { it.startsWith("Inter", true) && (it.endsWith(".ttf", true) || it.endsWith(".otf", true)) } }
+        .getOrNull().orEmpty()
+    if (files.isEmpty()) return FontFamily.Default
+    fun weightOf(n: String) = when {
+        n.contains("extrabold", true) -> FontWeight.ExtraBold
+        n.contains("semibold", true) -> FontWeight.SemiBold
+        n.contains("bold", true) -> FontWeight.Bold
+        n.contains("medium", true) -> FontWeight.Medium
+        else -> FontWeight.Normal
+    }
+    return FontFamily(files.map { Font("fonts/$it", ctx.assets, weightOf(it)) })
+}
+
+private val LocalLatin = compositionLocalOf<FontFamily> { FontFamily.Default }
+
+// متن مخلوط فارسی/لاتین: توکن‌های لاتین (نام موتور/مدل، PNG ،U2-Net، ×، AI)
+// با فونت Inter و بقیه متن با فونت پیش‌فرض (ایرانیان سنس) رندر می‌شوند.
+private val LATIN_TOKEN = Regex("[A-Za-z0-9×]+(?:[\\-.][A-Za-z0-9×]+)*")
+fun mixedText(text: String, latin: FontFamily): AnnotatedString {
+    val b = AnnotatedString.Builder()
+    var idx = 0
+    for (m in LATIN_TOKEN.findAll(text)) {
+        if (m.range.first > idx) b.append(text.substring(idx, m.range.first))
+        b.withStyle(SpanStyle(fontFamily = latin)) { append(m.value) }
+        idx = m.range.last + 1
+    }
+    if (idx < text.length) b.append(text.substring(idx))
+    return b.toAnnotatedString()
 }
 
 private fun Typography.withFont(f: FontFamily) = Typography(
@@ -224,6 +261,7 @@ class MainActivity : ComponentActivity() {
         // لود مدل در اولین پردازش عکس و روی رشته پس‌زمینه انجام می‌شود.
         AiSegmenter.init(applicationContext)
         val family = loadFontFamily(this)
+        val latin = loadLatinFamily(this)
         setContent {
             // تم از ViewModel خوانده می‌شود تا با چرخش گوشی و باز شدن دوباره اپ حفظ شود
             val vm: AnikViewModel = viewModel()
@@ -238,7 +276,7 @@ class MainActivity : ComponentActivity() {
                     isAppearanceLightStatusBars = !vm.darkTheme; isAppearanceLightNavigationBars = !vm.darkTheme
                 }
             }
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl, LocalPal provides pal) {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl, LocalPal provides pal, LocalLatin provides latin) {
                 MaterialTheme(colorScheme = scheme, typography = Typography().withFont(family)) {
                     Surface(Modifier.fillMaxSize(), color = pal.page) {
                         AnikScreen()
@@ -252,6 +290,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun AnikScreen() {
     val P = LocalPal.current
+    val Latin = LocalLatin.current
     val ctx = LocalContext.current
     val vm: AnikViewModel = viewModel()
     val scope = rememberCoroutineScope()
@@ -314,17 +353,27 @@ fun AnikScreen() {
 
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(AnikUi.sectionGap)) {
 
-                // ───── هیرو «نور استودیو» (v3.7 — امضای آنیک: نوار نور عمودی + تیتر
-                // راست‌چین با کلمه تاکیدی فیروزه‌ای؛ نه وسط‌چینِ اسکرین‌شات مرجع) ─────
-                Row(
-                    Modifier.fillMaxWidth().padding(top = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+                // ───── هیرو «نور استودیو» (v3.8 — تیتر ۲۸sp + برق ملایم فیروزه‌ای
+                // پشت هیرو؛ نوار نور بلندتر؛ بقیه هیرو مثل v3.7) ─────
+                Box(Modifier.fillMaxWidth()) {
+                    // برق ملایم: گرادیان شعاعی اکسنت ۱۸٪ در مرکز که به شفاف می‌رسد
                     Box(
-                        Modifier.width(4.dp).height(64.dp).clip(RoundedCornerShape(2.dp))
-                            .background(Brush.verticalGradient(listOf(P.accent, P.accent.copy(alpha = 0.15f))))
+                        Modifier.fillMaxWidth().height(160.dp)
+                            .background(
+                                Brush.radialGradient(
+                                    listOf(P.accent.copy(alpha = 0.18f), Color.Transparent)
+                                )
+                            )
                     )
+                    Row(
+                        Modifier.fillMaxWidth().padding(top = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            Modifier.width(4.dp).height(76.dp).clip(RoundedCornerShape(2.dp))
+                                .background(Brush.verticalGradient(listOf(P.accent, P.accent.copy(alpha = 0.15f))))
+                        )
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.weight(1f)) {
                         Box(
                             Modifier.clip(RoundedCornerShape(50)).background(P.accent.copy(alpha = 0.14f))
@@ -340,13 +389,14 @@ fun AnikScreen() {
                                 append("عکس محصول، ")
                                 withStyle(style = SpanStyle(color = P.accentText)) { append("حرفه‌ای") }
                             },
-                            fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = P.text,
+                            fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = P.text,
                             letterSpacing = (-0.5).sp, maxLines = 1, overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             "پس‌زمینه را جدا کن؛ بدون اینترنت، بدون خروج عکس از گوشی",
                             fontSize = 12.sp, fontWeight = FontWeight.Medium, color = P.dim
                         )
+                    }
                     }
                 }
 
@@ -355,7 +405,10 @@ fun AnikScreen() {
                     val sb = vm.srcBitmap
                     Box(
                         Modifier.fillMaxWidth().heightIn(min = 120.dp).clip(RoundedCornerShape(AnikUi.cardRadius))
-                            .background(if (sb != null) P.accent.copy(alpha = 0.10f) else P.dropBg)
+                            .then(
+                                if (sb != null) Modifier.background(P.accent.copy(alpha = 0.10f))
+                                else Modifier.background(Brush.verticalGradient(listOf(P.accent.copy(alpha = 0.12f), P.dropBg)))
+                            )
                             .then(
                                 if (sb != null) Modifier.border(2.dp, P.accent, RoundedCornerShape(AnikUi.cardRadius))
                                 else Modifier.dashedBorder(P.accent.copy(alpha = 0.55f), 2.dp, AnikUi.cardRadius)
@@ -370,7 +423,7 @@ fun AnikScreen() {
                                     contentScale = ContentScale.Crop)
                                 Column(Modifier.weight(1f)) {
                                     Text("✅ عکس انتخاب شد", color = P.accentText, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                                    Text(vm.imageName.ifBlank { "تصویر محصول" }, color = P.text, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(mixedText(vm.imageName.ifBlank { "تصویر محصول" }, Latin), color = P.text, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Text("برای تغییر عکس کلیک کنید", color = P.link, fontSize = 11.sp, fontWeight = FontWeight.Medium)
                                 }
                             }
@@ -379,6 +432,12 @@ fun AnikScreen() {
                                 Box(Modifier.size(52.dp).clip(CircleShape).background(P.accent.copy(alpha = 0.25f)), contentAlignment = Alignment.Center) { Text("⬆", color = P.accentText, fontSize = 22.sp) }
                                 Text("انتخاب عکس محصول", color = P.text, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
                                 Text("از گالری گوشی انتخاب کنید", color = P.dimmer, fontSize = 12.sp)
+                                // دکمه فراخوان (v3.8): باکس بیرونی خودش کلیک‌پذیر است؛ این فقط ظاهر دکمه است
+                                Box(
+                                    Modifier.clip(RoundedCornerShape(50)).background(P.accent)
+                                        .padding(horizontal = 20.dp, vertical = 8.dp),
+                                    contentAlignment = Alignment.Center
+                                ) { Text("انتخاب از گالری", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
                             }
                         }
                     }
@@ -467,7 +526,7 @@ fun AnikScreen() {
                     if (vm.mode == BgMode.BRAND) {
                         HorizontalDivider(color = P.inputBorder.copy(alpha = 0.6f), modifier = Modifier.padding(top = 4.dp))
                         Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("کد رنگ دلخواه (HEX):", color = P.label, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                            Text(mixedText("کد رنگ دلخواه (HEX):", Latin), color = P.label, fontSize = 11.sp, fontWeight = FontWeight.Medium)
                             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                                 OutlinedTextField(
                                     value = vm.hexText,
@@ -552,39 +611,51 @@ fun AnikScreen() {
                     EngineRow("U2NetP", "سبک", "داخل برنامه · همیشه آفلاین", vm.enginePref == EnginePref.U2NETP) { vm.setEngine(EnginePref.U2NETP) }
                     EngineRow("کلاسیک", "بدون AI", "فقط موتور کلاسیک", vm.enginePref == EnginePref.CLASSIC) { vm.setEngine(EnginePref.CLASSIC) }
                     Text(
-                        when (vm.enginePref) {
-                            EnginePref.AUTO -> "بهترین مدل نصب‌شده به‌طور خودکار انتخاب می‌شود."
-                            EnginePref.SILUETA -> if (vm.siluetaInstalled) "Silueta فعال است؛ لبه‌ها با میانگین‌گیری آینه‌ای پایدارتر شده‌اند." else "Silueta نصب نیست؛ پایین همین صفحه دانلودش کن."
-                            EnginePref.ORMBG -> if (vm.ormbgInstalled) "ORMBG فعال است؛ بهترین کیفیت جداسازی." else "ORMBG نصب نیست؛ پایین همین صفحه دانلودش کن."
-                            EnginePref.U2NETP -> "مدل سبک داخل برنامه؛ همیشه آفلاین در دسترس است."
-                            EnginePref.CLASSIC -> "بدون هوش مصنوعی؛ فقط موتور کلاسیک."
-                        },
+                        mixedText(
+                            when (vm.enginePref) {
+                                EnginePref.AUTO -> "بهترین مدل نصب‌شده به‌طور خودکار انتخاب می‌شود."
+                                EnginePref.SILUETA -> if (vm.siluetaInstalled) "Silueta فعال است؛ لبه‌ها با میانگین‌گیری آینه‌ای پایدارتر شده‌اند." else "Silueta نصب نیست؛ پایین همین صفحه دانلودش کن."
+                                EnginePref.ORMBG -> if (vm.ormbgInstalled) "ORMBG فعال است؛ بهترین کیفیت جداسازی." else "ORMBG نصب نیست؛ پایین همین صفحه دانلودش کن."
+                                EnginePref.U2NETP -> "مدل سبک داخل برنامه؛ همیشه آفلاین در دسترس است."
+                                EnginePref.CLASSIC -> "بدون هوش مصنوعی؛ فقط موتور کلاسیک."
+                            }, Latin
+                        ),
                         color = P.dim, fontSize = 10.sp, modifier = Modifier.padding(horizontal = 4.dp)
                     )
                 }
 
-                // ───── مدل هوش مصنوعی (دانلود اختیاری، بعد آفلاین) ─────
+                // ───── مدل هوش مصنوعی (v3.8 — گرید دو ستونه: دو کارت کنار هم، نه ردیف‌های روی هم) ─────
                 Column(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(AnikUi.cardRadius)).cardSheen(P.card, P.selRow)
                         .border(1.dp, P.cardBorder, RoundedCornerShape(AnikUi.cardRadius)).padding(AnikUi.cardPadding),
                     verticalArrangement = Arrangement.spacedBy(AnikUi.innerGap)
                 ) {
                     SectionTitle("مدل هوش مصنوعی")
-                    ModelRow(
-                        title = "Silueta — پیش‌فرض",
-                        sub = if (vm.siluetaInstalled) "فعال است · آفلاین" else "کیفیت نزدیک U²-Net کامل · یک‌بار دانلود ۴۳ مگابایت",
-                        installed = vm.siluetaInstalled, busy = vm.siluetaBusy, progress = vm.siluetaProgress,
-                        onAction = { if (vm.siluetaInstalled) vm.removeSilueta() else vm.downloadSilueta() },
-                        onCancel = { vm.cancelSiluetaDownload() }
-                    )
-                    HorizontalDivider(color = P.inputBorder.copy(alpha = 0.6f))
-                    ModelRow(
-                        title = "ORMBG — اولترا",
-                        sub = if (vm.ormbgInstalled) "فعال است · آفلاین" else "بهترین کیفیت (کلاس IS-Net) · یک‌بار دانلود ۱۷۶ مگابایت",
-                        installed = vm.ormbgInstalled, busy = vm.ormbgBusy, progress = vm.ormbgProgress,
-                        onAction = { if (vm.ormbgInstalled) vm.removeOrmbg() else vm.downloadOrmbg() },
-                        onCancel = { vm.cancelOrmbgDownload() }
-                    )
+                    Row(
+                        Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        ModelCard(
+                            name = "Silueta", tag = "پیش‌فرض",
+                            desc = if (vm.siluetaInstalled) "فعال است · آفلاین" else "کیفیت نزدیک U2-Net کامل",
+                            descColor = if (vm.siluetaInstalled) P.success else P.dim,
+                            sizeText = "دانلود ۴۳ مگابایت",
+                            installed = vm.siluetaInstalled, busy = vm.siluetaBusy, progress = vm.siluetaProgress,
+                            onAction = { if (vm.siluetaInstalled) vm.removeSilueta() else vm.downloadSilueta() },
+                            onCancel = { vm.cancelSiluetaDownload() },
+                            modifier = Modifier.weight(1f).fillMaxHeight()
+                        )
+                        ModelCard(
+                            name = "ORMBG", tag = "اولترا",
+                            desc = if (vm.ormbgInstalled) "فعال است · آفلاین" else "بهترین کیفیت ممکن",
+                            descColor = if (vm.ormbgInstalled) P.success else P.dim,
+                            sizeText = "دانلود ۱۷۶ مگابایت",
+                            installed = vm.ormbgInstalled, busy = vm.ormbgBusy, progress = vm.ormbgProgress,
+                            onAction = { if (vm.ormbgInstalled) vm.removeOrmbg() else vm.downloadOrmbg() },
+                            onCancel = { vm.cancelOrmbgDownload() },
+                            modifier = Modifier.weight(1f).fillMaxHeight()
+                        )
+                    }
                     Text(
                         "بدون دانلود، مدل سبک داخل برنامه استفاده می‌شود. دانلود از گیت‌هاب است؛ بعد از آن همه‌چیز آفلاین کار می‌کند.",
                         color = P.dim, fontSize = 10.sp
@@ -606,13 +677,13 @@ fun AnikScreen() {
                                     .border(1.dp, if (vm.sizePreset == idx) P.accent else P.inputBorder, RoundedCornerShape(AnikUi.chipRadius))
                                     .clickable { vm.sizePreset = idx }.padding(vertical = 10.dp, horizontal = 4.dp),
                                 contentAlignment = Alignment.Center
-                            ) { Text(label, color = if (vm.sizePreset == idx) Color.White else P.segOff, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                            ) { Text(mixedText(label, Latin), color = if (vm.sizePreset == idx) Color.White else P.segOff, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                         }
                     }
                     HorizontalDivider(color = P.inputBorder.copy(alpha = 0.6f))
                     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column {
-                            Text("پس‌زمینه شفاف (PNG)", color = P.label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Text(mixedText("پس‌زمینه شفاف (PNG)", Latin), color = P.label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             Text("بدون پس‌زمینه؛ برای چیدن روی هر طرحی", color = P.dim, fontSize = 10.sp)
                         }
                         Switch(
@@ -652,7 +723,7 @@ fun AnikScreen() {
                             .border(1.dp, P.cardBorder, RoundedCornerShape(AnikUi.cardRadius)).padding(AnikUi.cardPadding)
                     ) {
                         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text("🖼 خروجی آماده ($pw × $ph px)", color = P.text, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(mixedText("🖼 خروجی آماده ($pw × $ph px)", Latin), color = P.text, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Box(
                                     Modifier.clip(RoundedCornerShape(AnikUi.chipRadius)).background(if (vm.compare) P.accent else P.cardSolid)
@@ -734,7 +805,7 @@ fun AnikScreen() {
                         }
                         res.note?.let {
                             Spacer(Modifier.height(8.dp))
-                            Text("⚠️ $it", color = P.warning, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 4.dp))
+                            Text(mixedText("⚠️ $it", Latin), color = P.warning, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 4.dp))
                         }
                         Spacer(Modifier.height(16.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -763,7 +834,7 @@ fun AnikScreen() {
                         vm.linkUrl?.let { url ->
                             Spacer(Modifier.height(12.dp))
                             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(AnikUi.innerRadius)).background(P.codeBg).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("لینک مستقیم تصویر ($vm.linkHost) — برای تگ <img> سایت:", color = P.codeText, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                Text(mixedText("لینک مستقیم تصویر ($vm.linkHost) — برای تگ <img> سایت:", Latin), color = P.codeText, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                                         Text(url, color = P.codeSuccess, fontSize = 10.sp, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -955,38 +1026,53 @@ private fun SwatchRow(colors: List<String>, selected: String, size: Int, onPick:
     }
 }
 
+// کارت مدل (v3.8 — جایگزین ModelRow: دو کارت کنار هم در گرید؛ منطق
+// نصب/دانلود/لغو/پیشرفت دقیقاً همان ModelRow است، فقط چیدمان عوض شده.
+// رنگ پس‌زمینه P.resultBg است (در تم تیره #0C1815؛ در تم روشن سفید).
 @Composable
-private fun ModelRow(
-    title: String, sub: String, installed: Boolean, busy: Boolean, progress: Float,
-    onAction: () -> Unit, onCancel: () -> Unit
+private fun ModelCard(
+    name: String, tag: String, desc: String, descColor: Color, sizeText: String,
+    installed: Boolean, busy: Boolean, progress: Float,
+    onAction: () -> Unit, onCancel: () -> Unit, modifier: Modifier = Modifier
 ) {
     val P = LocalPal.current
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(title, color = P.label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                Text(sub, color = if (installed) P.success else P.dim, fontSize = 10.sp)
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (busy) {
-                    Box(
-                        Modifier.clip(RoundedCornerShape(AnikUi.chipRadius)).background(P.dangerFill)
-                            .clickable { onCancel() }.padding(horizontal = 14.dp, vertical = 10.dp)
-                    ) { Text("لغو", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
-                }
-                Box(
-                    Modifier.clip(RoundedCornerShape(AnikUi.chipRadius))
-                        .background(if (installed) P.selRow else P.accent)
-                        .clickable(enabled = !busy) { onAction() }.padding(horizontal = 16.dp, vertical = 10.dp)
-                ) {
-                    Text(
-                        if (busy) "${(progress * 100).toInt().toFaDigits()}٪" else if (installed) "حذف" else "دانلود",
-                        color = if (installed) P.label else Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold
-                    )
-                }
-            }
+    val Latin = LocalLatin.current
+    Column(
+        modifier.heightIn(min = 164.dp)
+            .clip(RoundedCornerShape(AnikUi.innerRadius))
+            .background(P.resultBg)
+            .border(1.dp, P.inputBorder, RoundedCornerShape(AnikUi.innerRadius))
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(mixedText(name, Latin), color = P.text, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+            Box(
+                Modifier.clip(RoundedCornerShape(50)).background(P.accent.copy(alpha = 0.14f))
+                    .padding(horizontal = 8.dp, vertical = 3.dp)
+            ) { Text(tag, color = P.accentText, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
         }
-        if (busy) LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth(), color = P.accent)
+        Text(mixedText(desc, Latin), color = descColor, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(sizeText, color = P.accentText, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Spacer(Modifier.weight(1f))
+        Box(
+            Modifier.fillMaxWidth().height(36.dp).clip(RoundedCornerShape(10.dp))
+                .background(if (installed) P.selRow else P.accent)
+                .clickable(enabled = !busy) { onAction() },
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                if (busy) "${(progress * 100).toInt().toFaDigits()}٪" else if (installed) "حذف" else "دانلود",
+                color = if (installed) P.label else Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold
+            )
+        }
+        if (busy) {
+            LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth(), color = P.accent)
+            Text(
+                "لغو دانلود", color = P.danger, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.clickable { onCancel() }
+            )
+        }
     }
 }
 
@@ -994,6 +1080,7 @@ private fun ModelRow(
 @Composable
 private fun EngineRow(name: String, tag: String, desc: String, selected: Boolean, onClick: () -> Unit) {
     val P = LocalPal.current
+    val Latin = LocalLatin.current
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(AnikUi.innerRadius))
             .background(if (selected) P.selRow else Color.Transparent)
@@ -1003,10 +1090,10 @@ private fun EngineRow(name: String, tag: String, desc: String, selected: Boolean
     ) {
         Box(Modifier.size(10.dp).clip(CircleShape).background(if (selected) P.accent else P.dim))
         Column(Modifier.weight(1f)) {
-            Text(name, color = P.text, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(mixedText(name, Latin), color = P.text, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(desc, color = P.dim, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Text(tag, color = if (selected) P.accentText else P.dimmer, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(mixedText(tag, Latin), color = if (selected) P.accentText else P.dimmer, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
 

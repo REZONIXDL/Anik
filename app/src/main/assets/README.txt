@@ -1,4 +1,4 @@
-assets/fonts/    -> فایل‌های فونت شبنم FD (Shabnam-Light/Regular/Medium/Bold.ttf) را اینجا بگذارید؛ اگر نباشند، اپ با فونت پیش‌فرض اندروید کار می‌کند.
+assets/fonts/    -> فایل‌های فونت ایرانیان سنس (IranianSans-Regular.ttf) و Inter ‏(Inter-Regular/SemiBold/Bold.ttf) را اینجا بگذارید؛ اگر نباشند، اپ با فونت پیش‌فرض اندروید کار می‌کند.
 assets/samples/  -> چهار عکس نمونه پروژه وب را با همین نام‌های شروع قرار دهید:
                     sneakers*.jpg  headphones*.jpg  perfume*.jpg  smartwatch*.jpg
                     (همان فایل‌های src/assets/images پروژه AI Studio)
