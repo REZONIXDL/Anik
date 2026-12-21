@@ -34,6 +34,7 @@ object OrmbgSegmenter {
     const val MODEL_SIZE = 176240148L
     const val MODEL_SHA256 = "f6e359cf35c55e7bf216eb3141f6d76828667a5e8e67a929f53e9f7f38fae030"
     val MODEL_URLS = listOf(
+        "https://github.com/REZONIXDL/Anik/releases/download/models-v3.5.0/ormbg.tflite",
         "https://github.com/REZONIXDL/Anik/releases/download/models-v3.4.0/ormbg.tflite",
         "https://huggingface.co/litert-community/ormbg-LiteRT/resolve/main/ormbg.tflite"
     )
@@ -109,11 +110,15 @@ object OrmbgSegmenter {
 
     /** خروجی: آلفای ۰..۲۵۵ هم‌اندازه مربع کاری، یا null. */
     fun segment(sq: Bitmap): IntArray? {
-        val it = ensureLoaded() ?: return null
+        if (sq.isRecycled) return null
         val w = sq.width; val h = sq.height
         if (w <= 0 || h <= 0) return null
         return try {
+            // v3.5: لود Interpreter هم داخل همین قفل انجام می‌شود؛ قبلاً بیرون
+            // از قفل گرفته می‌شد و remove/reset می‌توانست وسط اجرا آن را ببندد
+            // (use-after-close → کرش هنگام عوض کردن مدل).
             synchronized(lock) {
+                val it = ensureLoaded() ?: return null
                 val input = preprocess(sq) ?: return null
                 val outBuf = ByteBuffer.allocateDirect(SIZE * SIZE * 4).order(ByteOrder.nativeOrder())
                 it.run(input, outBuf)

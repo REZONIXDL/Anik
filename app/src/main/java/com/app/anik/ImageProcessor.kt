@@ -57,6 +57,8 @@ object ImageProcessor {
      *  فضای خالی با میانگین رنگ چهار گوشه عکس پر می‌شود تا موتور کلاسیک
      *  (که رنگ پس‌زمینه را از گوشه‌ها می‌خواند) به‌هم نریزد. */
     fun fitSquare(src: Bitmap, size: Int): Bitmap {
+        require(!src.isRecycled) { "source bitmap is recycled" }
+        require(src.width > 0 && src.height > 0) { "source bitmap is empty" }
         val scale = min(size.toFloat() / src.width, size.toFloat() / src.height)
         val w = max(1, (src.width * scale).roundToInt())
         val h = max(1, (src.height * scale).roundToInt())
@@ -275,8 +277,9 @@ object ImageProcessor {
         return Subject(cropped, bottoms, maxBottom, minX, minY) to note
     }
 
-    /** مرحله ۱: جداسازی محصول از پس‌زمینه — اول هوش مصنوعی (U2NetP)، اگر نبود کلاسیک قوی + پالایش هوشمند */
-    fun prepare(src: Bitmap): Prepared {
+    /** مرحله ۱: جداسازی محصول از پس‌زمینه — اول هوش مصنوعی (موتور انتخاب‌شده)، اگر نبود کلاسیک قوی + پالایش هوشمند */
+    fun prepare(src: Bitmap, pref: EnginePref = EnginePref.AUTO): Prepared {
+        require(!src.isRecycled) { "source bitmap is recycled" }
         val sq = fitSquare(src, WORK)
         val w = sq.width; val h = sq.height; val p = w * h
         val px = IntArray(p); sq.getPixels(px, 0, w, 0, 0, w, h)
@@ -297,10 +300,10 @@ object ImageProcessor {
             }
         }
 
-        // ───── موتور هوش مصنوعی (v3.1): اول U2NetP امتحان می‌شود ─────
+        // ───── موتور هوش مصنوعی (v3.5): موتور انتخاب‌شده کاربر (یا خودکار) ─────
         // segment() وقتی null می‌دهد که مدل لود نشده باشد یا ماسک منحط باشد؛
         // در آن صورت بدون هیچ خطایی به مسیر کلاسیک می‌رویم.
-        val aiAlpha = AiSegmenter.segment(sq)
+        val aiAlpha = AiSegmenter.segment(sq, pref)
         val alpha: IntArray
         val engine: String
         if (aiAlpha != null) {
@@ -398,6 +401,7 @@ object ImageProcessor {
 
     /** اصلاح لمسی: لمس روی پیش‌نمایش، ماسک را همان‌جا اصلاح می‌کند و سوژه را دوباره می‌سازد */
     fun refineTouch(prep: Prepared, x: Float, y: Float, radius: Float, foreground: Boolean): Prepared {
+        require(!prep.sq.isRecycled) { "work bitmap is recycled" }
         val w = WORK; val h = WORK
         val alpha = prep.alpha.copyOf()
         val cx = x.toInt().coerceIn(0, w - 1)
@@ -457,8 +461,13 @@ object ImageProcessor {
         return Placement(scale, dx, dy, wpx, hpx, ground)
     }
 
-    /** پیش‌نمایش «قبل» هم‌تراز با خروجی: مربع کاری با همان جایگذاری رندر روی بوم خروجی. */
+    /** پیش‌نمایش «قبل» هم‌تراز با خروجی: مربع کاری با همان جایگذاری رندر روی بوم خروجی.
+     *  v3.5: اگر مربع کاری بازیافت شده باشد، به‌جای کرش وسط Composition یک بوم سفید برمی‌گرداند. */
     fun buildBeforePreview(prep: Prepared, width: Int, height: Int, shadow: ShadowStyle): Bitmap {
+        if (prep.sq.isRecycled || prep.subject.bmp.isRecycled) {
+            return Bitmap.createBitmap(width.coerceAtLeast(1), height.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+                .also { Canvas(it).drawColor(Color.WHITE) }
+        }
         val pl = computePlacement(prep, shadow, width, height)
         val out = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val c = Canvas(out)
@@ -477,6 +486,7 @@ object ImageProcessor {
         width: Int = 1000, height: Int = 1000, transparent: Boolean = false,
         brandGradient: Pair<String, String>? = null
     ): ProcessedResult {
+        require(!prep.subject.bmp.isRecycled) { "subject bitmap is recycled" }
         val subject = prep.subject
         val D = subject.bmp.width; val H = subject.bmp.height
         val out = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)

@@ -18,7 +18,7 @@ import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 
 /**
- * نگه‌دارنده وضعیت آنیک (v3.4).
+ * نگه‌دارنده وضعیت آنیک (v3.5).
  *
  * چرا ViewModel: در v3.3 همه وضعیت‌ها `remember` داخل Composable بودند و با
  * چرخش گوشی (یا مرگ و زندگی دوباره Activity) عکس انتخاب‌شده، نتیجه و بچ
@@ -26,13 +26,59 @@ import java.io.ByteArrayOutputStream
  * بیت‌مپ‌ها و نتیجه‌ها اینجا می‌مانند و فقط تنظیمات ساده (رشته/عدد/بولین)
  * در Composable با rememberSaveable نگه داشته می‌شوند.
  *
- * بیت‌مپ‌ها اینجا بازیافت می‌شوند: وقتی عکس/نتیجه/خروجی قدیمی جایگزین شد،
- * بیت‌مپ قبلی recycle می‌شود تا حافظه native انباشته نشود (در v3.3 هیچ
- * بیت‌مپی recycle نمی‌شد و بچ ۶تایی می‌توانست OOM بدهد).
+ * قانون طلایی بیت‌مپ‌ها (v3.5 — رفع کرش عوض کردن عکس و مدل):
+ *  - هیچ بیت‌مپی که هنوز روی صفحه دیده می‌شود یا یک Job در حال پردازش
+ *    دارد، بازیافت نمی‌شود. `cancel()` روی Job فقط درخواست لغو است؛
+ *    پردازش همگام (prepare/render) تا تمام شدن حلقه‌اش ادامه می‌دهد.
+ *  - پس: اول Jobها لغو می‌شوند، وضعیت فوراً عوض می‌شود (عکس جدید دیده
+ *    می‌شود)، و بیت‌مپ‌های قدیمی فقط بعد از `join()` روی Jobهای لغوشده
+ *    بازیافت می‌شوند (`recycleAfterJobs`).
+ *  - خروجی‌های اخیر کپی کوچک‌شده نگه می‌دارند، نه همان شیء بیت‌مپ نتیجه؛
+ *    قبلاً نتیجه و recents یک شیء بودند و بازیافت نتیجه، تصویر نوار
+ *    «اخیر» را هم بازیافت می‌کرد → کرش موقع رسم (Canvas: recycled bitmap).
  */
 class AnikViewModel(app: Application) : AndroidViewModel(app) {
 
     private val ctx: Context get() = getApplication<Application>().applicationContext
+    private val prefs by lazy { ctx.getSharedPreferences("anik_prefs", Context.MODE_PRIVATE) }
+
+    // ───── انتخاب موتور و تم (v3.5؛ ذخیره می‌شوند) ─────
+    var enginePref by mutableStateOf(
+        runCatching { EnginePref.valueOf(prefs.getString("engine_pref", "AUTO") ?: "AUTO") }.getOrDefault(EnginePref.AUTO)
+    )
+        private set
+    var darkTheme by mutableStateOf(prefs.getBoolean("dark_theme", true))
+        private set
+
+    fun updateDarkTheme(dark: Boolean) {
+        darkTheme = dark
+        prefs.edit().putBoolean("dark_theme", dark).apply()
+    }
+
+    /** عوض کردن موتور: پردازش جاری لغو، نتیجه قدیمی پاک، و اگر عکس هست با موتور جدید ساخته می‌شود. */
+    fun setEngine(pref: EnginePref) {
+        if (pref == enginePref) return
+        enginePref = pref
+        prefs.edit().putString("engine_pref", pref.name).apply()
+        val oldBuild = buildJob
+        buildJob?.cancel(); renderJob?.cancel(); refineJob?.cancel()
+        resetResult()
+        if (srcBitmap == null) return
+        when (pref) {
+            EnginePref.SILUETA -> if (!SiluetaSegmenter.isInstalled(ctx)) {
+                toast("مدل Silueta نصب نیست؛ اول از همین صفحه دانلودش کن"); return
+            }
+            EnginePref.ORMBG -> if (!OrmbgSegmenter.isInstalled(ctx)) {
+                toast("مدل ORMBG نصب نیست؛ اول از همین صفحه دانلودش کن"); return
+            }
+            else -> {}
+        }
+        // اول صبر می‌کنیم پردازش قبلی کاملاً تمام شود (پرچم processing خاموش شود)، بعد با موتور جدید می‌سازیم.
+        viewModelScope.launch {
+            try { oldBuild?.join() } catch (_: Throwable) { }
+            build()
+        }
+    }
 
     // ───── وضعیت عکس و نتیجه (بیت‌مپ‌ها — فقط اینجا) ─────
     var srcBitmap by mutableStateOf<Bitmap?>(null)
@@ -92,6 +138,8 @@ class AnikViewModel(app: Application) : AndroidViewModel(app) {
         private set
 
     private var buildJob: Job? = null
+    private var renderJob: Job? = null
+    private var refineJob: Job? = null
     private var batchJob: Job? = null
     private var siluetaJob: Job? = null
     private var ormbgJob: Job? = null
@@ -110,26 +158,65 @@ class AnikViewModel(app: Application) : AndroidViewModel(app) {
         try { if (bmp != null && !bmp.isRecycled) bmp.recycle() } catch (_: Throwable) { }
     }
 
-    /** نتیجه و آماده‌سازی فعلی را پاک کن (بیت‌مپ‌ها بازیافت می‌شوند). */
+    /**
+     * بازیافت امن: بیت‌مپ‌ها فقط بعد از تمام شدن Jobهایی که ممکن است
+     * هنوز دارند آن‌ها را می‌خوانند بازیافت می‌شوند. اگر تا ۲۰ ثانیه تمام
+     * نشدند، بازیافت انجام نمی‌شود (نشت کوچک حافظه بهتر از کرش است).
+     */
+    private fun recycleAfterJobs(vararg bmps: Bitmap?) {
+        val list = bmps.filterNotNull()
+        if (list.isEmpty()) return
+        val jobs = listOfNotNull(buildJob, renderJob, refineJob).filter { it.isActive }
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.Default) {
+                    for (j in jobs) {
+                        try { kotlinx.coroutines.withTimeoutOrNull(20_000) { j.join() } } catch (_: Throwable) { }
+                    }
+                }
+            } catch (_: Throwable) { }
+            list.forEach { recycleQuietly(it) }
+        }
+    }
+
+    /** نتیجه و آماده‌سازی فعلی را پاک کن (بیت‌مپ‌ها بعد از تمام شدن Jobها بازیافت می‌شوند). */
     fun resetResult() {
-        prepared?.let { recycleQuietly(it.subject.bmp); recycleQuietly(it.sq) }
+        val oldPrepared = prepared
+        val oldResult = result
         prepared = null
-        recycleQuietly(result?.bitmap)
         result = null
         linkUrl = null; linkError = null; recentView = null; compare = false; refineMode = false
+        recycleAfterJobs(oldPrepared?.subject?.bmp, oldPrepared?.sq, oldResult?.bitmap)
     }
 
     fun applyImage(bmp: Bitmap?, name: String) {
         if (bmp == null) { toast("خواندن عکس ناموفق بود"); return }
-        buildJob?.cancel()
-        recycleQuietly(srcBitmap)
-        srcBitmap = bmp; imageName = name; resetResult()
+        if (bmp.isRecycled) { toast("خواندن عکس ناموفق بود"); return }
+        // v3.5: اول Jobها لغو می‌شوند؛ بیت‌مپ قدیمی فقط بعد از join بازیافت
+        // می‌شود — قبلاً همین‌جا recycle می‌شد در حالی که build() هنوز داشت
+        // همان بیت‌مپ را در prepare() می‌خواند → کرش عوض کردن عکس.
+        val oldSrc = srcBitmap
+        val oldPrepared = prepared
+        val oldResult = result
+        buildJob?.cancel(); renderJob?.cancel(); refineJob?.cancel()
+        srcBitmap = bmp; imageName = name
+        prepared = null; result = null
+        linkUrl = null; linkError = null; recentView = null; compare = false; refineMode = false
+        recycleAfterJobs(oldSrc, oldPrepared?.subject?.bmp, oldPrepared?.sq, oldResult?.bitmap)
     }
 
+    /** خروجی‌های اخیر فقط کپی کوچک نگه می‌دارند، نه همان شیء نتیجه. */
     fun pushRecent(bmp: Bitmap) {
-        val evicted = recents.filter { it !== bmp }.drop(3)
+        if (bmp.isRecycled) return
+        val thumb = try {
+            val s = 512f / maxOf(bmp.width, bmp.height).coerceAtLeast(1)
+            if (s >= 1f) bmp.copy(Bitmap.Config.ARGB_8888, false)
+            else Bitmap.createScaledBitmap(bmp, (bmp.width * s).toInt().coerceAtLeast(1), (bmp.height * s).toInt().coerceAtLeast(1), true)
+        } catch (_: Throwable) { null } ?: return
+        val evicted = recents.drop(3)
+        if (recentView != null && evicted.any { it === recentView }) recentView = null
         evicted.forEach { recycleQuietly(it) }
-        recents = (listOf(bmp) + recents.filter { it !== bmp }).take(4)
+        recents = (listOf(thumb) + recents).take(4)
     }
 
     suspend fun renderCurrent(pr: Prepared): ProcessedResult? = withContext(Dispatchers.Default) {
@@ -143,19 +230,35 @@ class AnikViewModel(app: Application) : AndroidViewModel(app) {
     /** ساخت عکس محصول — اگر وسط پردازش عکس عوض شود، نتیجه عکس قدیمی نشان داده نمی‌شود. */
     fun build() {
         val s = srcBitmap ?: return
+        if (s.isRecycled) return
         if (processing) return
+        when (enginePref) {
+            EnginePref.SILUETA -> if (!SiluetaSegmenter.isInstalled(ctx)) {
+                toast("مدل Silueta نصب نیست؛ اول از همین صفحه دانلودش کن"); return
+            }
+            EnginePref.ORMBG -> if (!OrmbgSegmenter.isInstalled(ctx)) {
+                toast("مدل ORMBG نصب نیست؛ اول از همین صفحه دانلودش کن"); return
+            }
+            else -> {}
+        }
         buildJob?.cancel()
         buildJob = viewModelScope.launch {
             processing = true
             try {
-                val pr = withContext(Dispatchers.Default) { prepared ?: ImageProcessor.prepare(s) }
-                if (s !== srcBitmap) return@launch // عکس عوض شده؛ نتیجه قدیمی را نشان نده
+                val pr = withContext(Dispatchers.Default) {
+                    val cur = prepared
+                    if (cur != null && !cur.sq.isRecycled && !cur.subject.bmp.isRecycled) cur
+                    else ImageProcessor.prepare(s, enginePref)
+                }
+                if (s !== srcBitmap || s.isRecycled) return@launch // عکس عوض شده؛ نتیجه قدیمی را نشان نده
                 prepared = pr // اگر prepared از قبل بود، pr همان شیء است؛ چیزی برای بازیافت نیست
                 val r = renderCurrent(pr)
-                if (r != null && s === srcBitmap) {
-                    recycleQuietly(result?.bitmap)
+                if (r != null && s === srcBitmap && !s.isRecycled) {
+                    val old = result
                     result = r; linkUrl = null; linkError = null; recentView = null
                     pushRecent(r.bitmap)
+                    // نتیجه دیگر با recents مشترک نیست (کپی نگه داشته می‌شود)؛ بازیافت امن است.
+                    recycleQuietly(old?.bitmap)
                 }
             } catch (e: CancellationException) { throw e }
             catch (_: Throwable) {
@@ -168,14 +271,17 @@ class AnikViewModel(app: Application) : AndroidViewModel(app) {
     private var renderGen = 0
     fun refreshRender() {
         val pr = prepared ?: return
+        if (pr.sq.isRecycled || pr.subject.bmp.isRecycled) return
         if (result == null || processing) return
         val gen = ++renderGen
-        viewModelScope.launch {
+        renderJob?.cancel()
+        renderJob = viewModelScope.launch {
             val r = renderCurrent(pr)
             if (gen != renderGen) return@launch // تنظیمات دوباره عوض شده؛ رندر تازه‌تر در راه است
             if (r != null) {
-                recycleQuietly(result?.bitmap)
+                val old = result
                 result = r; linkUrl = null; linkError = null; recentView = null
+                recycleQuietly(old?.bitmap)
             }
         }
     }
@@ -205,7 +311,9 @@ class AnikViewModel(app: Application) : AndroidViewModel(app) {
     /** لمس روی پیش‌نمایش در حالت اصلاح: مختصات لمس را به مربع کاری ۸۰۰×۸۰۰ می‌برد. */
     fun refineAt(off: Offset, previewWpx: Float, previewWidthDp: Float) {
         val pr = prepared ?: return
+        if (pr.sq.isRecycled || pr.subject.bmp.isRecycled) return
         val res = result ?: return
+        if (res.bitmap.isRecycled) return
         if (refining || recentView != null) return
         val (bw, bh) = SIZE_PRESETS[sizePreset]
         val previewHpx = previewWpx * bh / bw
@@ -221,17 +329,24 @@ class AnikViewModel(app: Application) : AndroidViewModel(app) {
         val wx = pr.subject.ox + localX
         val wy = pr.subject.oy + localY
         val radius = 800f * 26f / previewWidthDp.coerceAtLeast(1f)
-        viewModelScope.launch {
+        val srcAtStart = srcBitmap
+        refineJob?.cancel()
+        refineJob = viewModelScope.launch {
             refining = true
             try {
                 val np = withContext(Dispatchers.Default) { ImageProcessor.refineTouch(pr, wx, wy, radius, refineFg) }
-                recycleQuietly(pr.subject.bmp) // sq بین Prepared قدیم و جدید مشترک است؛ فقط سوژه قدیمی بازیافت می‌شود
+                // اگر وسط اصلاح عکس عوض شده باشد، نتیجه اصلاح قدیمی را نشان نده
+                if (prepared !== pr || srcBitmap !== srcAtStart) return@launch
+                val oldPr = prepared
                 prepared = np
                 val r = renderCurrent(np)
                 if (r != null) {
-                    recycleQuietly(result?.bitmap)
+                    val old = result
                     result = r
+                    recycleQuietly(old?.bitmap)
                 }
+                // sq بین Prepared قدیم و جدید مشترک است؛ فقط سوژه قدیمی بازیافت می‌شود
+                recycleQuietly(oldPr?.subject?.bmp)
             } catch (e: CancellationException) { throw e }
             catch (_: Throwable) {
                 toast("اصلاح لمسی ناموفق بود")
@@ -241,6 +356,7 @@ class AnikViewModel(app: Application) : AndroidViewModel(app) {
 
     fun getLink() {
         val r = result ?: return
+        if (r.bitmap.isRecycled) return
         if (linkBusy) return
         linkUrl?.let { Share.copy(ctx, it); toast("لینک مستقیم تصویر کپی شد!"); return }
         viewModelScope.launch {
@@ -285,6 +401,7 @@ class AnikViewModel(app: Application) : AndroidViewModel(app) {
 
     fun batchSave(idx: Int) {
         val r = batchItems.getOrNull(idx)?.result ?: return
+        if (r.bitmap.isRecycled) { toast("ذخیره ناموفق بود"); return }
         runCatching { Share.saveToGallery(ctx, r.bitmap) }
             .onSuccess { toast("ذخیره شد: $it") }
             .onFailure { toast("ذخیره ناموفق بود") }
@@ -306,7 +423,7 @@ class AnikViewModel(app: Application) : AndroidViewModel(app) {
                     if (bmp == null) {
                         batchItems = batchItems.mapIndexed { i, it -> if (i == idx) it.copy(busy = false, error = "خواندن عکس ناموفق بود") else it }
                     } else {
-                        val pr = withContext(Dispatchers.Default) { ImageProcessor.prepare(bmp) }
+                        val pr = withContext(Dispatchers.Default) { ImageProcessor.prepare(bmp, enginePref) }
                         recycleQuietly(bmp)
                         if (cancelBatch) return@forEachIndexed
                         val r = renderCurrent(pr)
@@ -358,9 +475,16 @@ class AnikViewModel(app: Application) : AndroidViewModel(app) {
     fun removeSilueta() {
         cancelSilueta = true
         siluetaJob?.cancel()
-        SiluetaSegmenter.remove(ctx)
-        siluetaInstalled = false
-        toast("مدل Silueta حذف شد")
+        // v3.5: حذف مدل روی رشته IO انجام می‌شود؛ close() روی قفل استنتاج
+        // صبر می‌کند و اگر روی رشته اصلی صدا زده شود، موقع پردازش ANR می‌داد.
+        viewModelScope.launch(Dispatchers.IO) {
+            SiluetaSegmenter.remove(ctx)
+            withContext(Dispatchers.Main) {
+                siluetaInstalled = false
+                if (enginePref == EnginePref.SILUETA) setEngine(EnginePref.AUTO)
+                toast("مدل Silueta حذف شد")
+            }
+        }
     }
 
     fun downloadOrmbg() {
@@ -386,18 +510,24 @@ class AnikViewModel(app: Application) : AndroidViewModel(app) {
     fun removeOrmbg() {
         cancelOrmbg = true
         ormbgJob?.cancel()
-        OrmbgSegmenter.remove(ctx)
-        ormbgInstalled = false
-        toast("مدل ORMBG حذف شد")
+        // v3.5: مثل removeSilueta — حذف روی رشته IO تا وسط استنتاج ANR ندهد.
+        viewModelScope.launch(Dispatchers.IO) {
+            OrmbgSegmenter.remove(ctx)
+            withContext(Dispatchers.Main) {
+                ormbgInstalled = false
+                if (enginePref == EnginePref.ORMBG) setEngine(EnginePref.AUTO)
+                toast("مدل ORMBG حذف شد")
+            }
+        }
     }
 
     override fun onCleared() {
         super.onCleared()
-        recycleQuietly(srcBitmap)
-        prepared?.let { recycleQuietly(it.subject.bmp); recycleQuietly(it.sq) }
-        recycleQuietly(result?.bitmap)
-        recents.forEach { recycleQuietly(it) }
-        batchItems.forEach { recycleQuietly(it.result?.bitmap) }
+        // v3.5: فقط Jobها لغو و موتورها بسته می‌شوند؛ بازیافت بیت‌مپ‌ها اینجا
+        // انجام نمی‌شود چون Jobهای در حال پردازش هنوز ممکن است آن‌ها را
+        // بخوانند. حافظه native بیت‌مپ‌ها با GC آزاد می‌شود.
+        buildJob?.cancel(); renderJob?.cancel(); refineJob?.cancel()
+        batchJob?.cancel(); siluetaJob?.cancel(); ormbgJob?.cancel()
         AiSegmenter.close()
     }
 }

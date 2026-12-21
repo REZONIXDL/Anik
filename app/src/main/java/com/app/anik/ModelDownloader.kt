@@ -76,7 +76,7 @@ object ModelDownloader {
             val conn = (URL(url).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 15000; readTimeout = 30000
                 instanceFollowRedirects = true
-                setRequestProperty("User-Agent", "Anik/3.4.0 (Android)")
+                setRequestProperty("User-Agent", "Anik/3.5.0 (Android)")
                 if (done > 0) setRequestProperty("Range", "bytes=$done-")
             }
             val code = conn.responseCode

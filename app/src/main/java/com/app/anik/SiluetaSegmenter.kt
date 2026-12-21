@@ -39,6 +39,7 @@ object SiluetaSegmenter {
     const val MODEL_SIZE = 44173029L
     const val MODEL_SHA256 = "75da6c8d2f8096ec743d071951be73b4a8bc7b3e51d9a6625d63644f90ffeedb"
     val MODEL_URLS = listOf(
+        "https://github.com/REZONIXDL/Anik/releases/download/models-v3.5.0/silueta.onnx",
         "https://github.com/REZONIXDL/Anik/releases/download/models-v3.4.0/silueta.onnx",
         "https://github.com/danielgatis/rembg/releases/download/v0.0.0/silueta.onnx"
     )
@@ -119,14 +120,34 @@ object SiluetaSegmenter {
         close(); modelFile(ctx.applicationContext).delete(); File(ctx.filesDir, "models/$MODEL_FILE.part").delete(); failed = false
     }
 
-    /** خروجی: آلفای ۰..۲۵۵ هم‌اندازه مربع کاری، یا null. */
+    /** خروجی: آلفای ۰..۲۵۵ هم‌اندازه مربع کاری، یا null. (v3.5: میانگین‌گیری آینه‌ای TTA) */
     fun segment(sq: Bitmap): IntArray? {
-        val s = ensureLoaded() ?: return null
+        if (sq.isRecycled || sq.width <= 0 || sq.height <= 0) return null
+        val a = segmentOnce(sq) ?: return null
+        val w = sq.width; val h = sq.height
+        val m = android.graphics.Matrix().apply { preScale(-1f, 1f) }
+        val flipped = try { Bitmap.createBitmap(sq, 0, 0, w, h, m, true) } catch (_: Throwable) { return a }
+        val b = try { segmentOnce(flipped) } catch (_: Throwable) { null }
+            finally { try { if (flipped !== sq) flipped.recycle() } catch (_: Throwable) { } }
+            ?: return a
+        return IntArray(w * h) { i ->
+            val y = i / w; val x = i % w
+            (a[i] + b[y * w + (w - 1 - x)]) / 2
+        }
+    }
+
+    private fun segmentOnce(sq: Bitmap): IntArray? {
+        if (sq.isRecycled) return null
         val w = sq.width; val h = sq.height
         if (w <= 0 || h <= 0) return null
         return try {
+            // v3.5: نشست (session) و نام ورودی هم داخل همین قفل خوانده می‌شوند؛
+            // قبلاً بیرون از قفل گرفته می‌شدند و remove/reset می‌توانست وسط اجرا
+            // نشست را ببندد یا inputName را null کند (کرش هنگام عوض کردن مدل).
             synchronized(lock) {
+                val s = ensureLoaded() ?: return null
                 val e = env ?: return null
+                val name = inputName ?: return null
                 val small = Bitmap.createScaledBitmap(sq, SIZE, SIZE, true)
                 val px = IntArray(SIZE * SIZE)
                 small.getPixels(px, 0, SIZE, 0, 0, SIZE, SIZE)
@@ -145,7 +166,7 @@ object SiluetaSegmenter {
                 }
                 fb.rewind()
                 OnnxTensor.createTensor(e, fb, longArrayOf(1, 3, SIZE.toLong(), SIZE.toLong())).use { t ->
-                    s.run(mapOf(inputName!! to t)).use { res ->
+                    s.run(mapOf(name to t)).use { res ->
                         val out = res[0] as OnnxTensor
                         val floats = FloatArray(n)
                         out.floatBuffer.get(floats)

@@ -13,6 +13,13 @@ import android.provider.MediaStore
 import androidx.exifinterface.media.ExifInterface
 import kotlin.math.max
 
+/** عدد لاتین را به رقم فارسی تبدیل می‌کند (برای نمایش درصد و اندازه‌ها در UI فارسی). */
+fun Int.toFaDigits(): String = toString().map { c ->
+    if (c in '0'..'9') ('۰' + (c - '0')) else c
+}.joinToString("")
+
+fun Float.toFaPercent(): String = (this * 100).toInt().coerceIn(0, 100).toFaDigits()
+
 object BitmapUtils {
     fun decode(ctx: Context, uri: Uri): Bitmap? = open(ctx) { ctx.contentResolver.openInputStream(uri) }
 

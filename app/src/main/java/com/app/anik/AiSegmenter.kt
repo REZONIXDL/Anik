@@ -9,28 +9,32 @@ import org.tensorflow.lite.DataType
 import org.tensorflow.lite.Interpreter
 
 /**
- * موتور هوش مصنوعی آفلاین (v3.4) — سه سطح، همه آفلاین بعد از نصب:
+ * موتور هوش مصنوعی آفلاین (v3.5) — سه سطح + کلاسیک، همه آفلاین بعد از نصب:
  *
  *  ۱. ORMBG (اولترا، دانلودی ~۱۷۶ مگ): بهترین کیفیت — کلاس IS-Net، ورودی ۱۰۲۴.
  *  ۲. Silueta (پیش‌فرض، دانلودی ~۴۳ مگ): نزدیک U²-Net کامل، ورودی ۳۲۰، MIT.
+ *     در v3.5 میانگین‌گیری آینه‌ای (TTA) هم به Silueta اضافه شد؛ لبه‌ها
+ *     پایدارتر می‌شوند (روی عکس تست واقعی تایید شد).
  *  ۳. U2NetP (داخل APK، ۴٫۵۶ مگ): همیشه در دسترس؛ اگر دو مدل بالا نصب
  *     نباشند، همین استفاده می‌شود.
+ *  ۴. کلاسیک: بدون AI — فقط موتور کلاسیک ImageProcessor.
+ *
+ * انتخاب موتور (EnginePref) از v3.5: کاربر می‌تواند موتور را مستقیم انتخاب
+ * کند؛ AUTO همان رفتار قبلی است (ORMBG، بعد Silueta، بعد U2NetP).
  *
  * اگر هیچ‌کدام در دسترس نباشد، segment() مقدار null می‌دهد و ImageProcessor
  * به‌طور خودکار به موتور کلاسیک برمی‌گردد — اپ هیچ‌وقت به‌خاطر موتور AI
  * کرش نمی‌کند.
  *
- * قرارداد U2NetP (تاییدشده با اجرای واقعی + کارت رسمی litert-community/U-2-Net):
- *  - ورودی: float32 ‏[1,320,320,3] ‏NHWC ‏RGB؛ اول به ۳۲۰×۳۲۰ تغییر اندازه،
- *    بعد هر کانال بر بزرگ‌ترین مقدار کانال در کل عکس تقسیم، سپس
- *    ‏(x - mean) / std با میانگین/انحراف ImageNet.
- *  - خروجی: float32 ‏[1,320,320,1] ‏sigmoid؛ مستقیم به آلفا تبدیل می‌شود
- *    (در v3.4 کشش min-max حذف شد — خروجی sigmoid کالیبره است و min-max یک
- *    پیکسل نویزی را به کل ماسک سرایت می‌داد).
- *
- * مدل U2NetP داخل خود APK است (assets/models/u2netp.tflite، ‏۴٫۵۶ مگابایت)
- * و در اولین استفاده به حافظه داخلی کپی و با SHA-256 تایید می‌شود.
+ * رفع کرش v3.5:
+ *  - استنتاج کاملاً داخل synchronized(lock) انجام می‌شود؛ قبلاً Interpreter
+ *    بیرون از قفل گرفته می‌شد و remove/reset می‌توانست وسط اجرا آن را ببندد
+ *    (use-after-close → کرش هنگام عوض کردن مدل).
+ *  - ورودی بازیافت‌شده (isRecycled) همان اول رد می‌شود؛ قبلاً چرخش آینه‌ای
+ *    (TTA) روی بیت‌مپ بازیافت‌شده بدون try/catch صدا می‌شد و کرش می‌داد.
  */
+enum class EnginePref { AUTO, SILUETA, ORMBG, U2NETP, CLASSIC }
+
 object AiSegmenter {
 
     private const val MODEL_ASSET = "models/u2netp.tflite"
@@ -135,20 +139,45 @@ object AiSegmenter {
      * کلاسیک جایگزین می‌شود).
      *
      * این تابع روی رشته صدا زننده اجرا می‌شود؛ ImageProcessor آن را روی
-     * Dispatchers.Default صدا می‌زند. Interpreter بین رشته‌ها مشترک نیست،
-     * پس استنتاج با synchronized سریال می‌شود (پردازش دسته‌ای هم ترتیبی است).
+     * Dispatchers.Default صدا می‌زند.
      */
-    fun segment(sq: Bitmap): IntArray? {
-        // v3.4: اول ORMBG (اگر کاربر دانلود کرده)، بعد Silueta (پیش‌فرض دانلودی)،
-        // وگرنه U2NetP داخل APK با میانگین‌گیری آینه‌ای (TTA).
-        OrmbgSegmenter.segment(sq)?.let { lastModel = "ORMBG"; return it }
-        SiluetaSegmenter.segment(sq)?.let { lastModel = "Silueta"; return it }
-        val a = segmentOnce(sq) ?: return null
-        lastModel = "U2NetP"
+    fun segment(sq: Bitmap, pref: EnginePref = EnginePref.AUTO): IntArray? {
+        if (sq.isRecycled || sq.width <= 0 || sq.height <= 0) return null
+        when (pref) {
+            EnginePref.SILUETA -> {
+                SiluetaSegmenter.segment(sq)?.let { lastModel = "Silueta"; return it }
+                return null // موتور انتخاب‌شده نصب نیست؛ کلاسیک جایگزین می‌شود
+            }
+            EnginePref.ORMBG -> {
+                OrmbgSegmenter.segment(sq)?.let { lastModel = "ORMBG"; return it }
+                return null
+            }
+            EnginePref.U2NETP -> {
+                val a = segmentOnce(sq) ?: return null
+                lastModel = "U2NetP"
+                return ttaAverage(sq, a)
+            }
+            EnginePref.CLASSIC -> return null
+            EnginePref.AUTO -> {
+                // v3.4: اول ORMBG (اگر کاربر دانلود کرده)، بعد Silueta (پیش‌فرض دانلودی)،
+                // وگرنه U2NetP داخل APK با میانگین‌گیری آینه‌ای (TTA).
+                OrmbgSegmenter.segment(sq)?.let { lastModel = "ORMBG"; return it }
+                SiluetaSegmenter.segment(sq)?.let { lastModel = "Silueta"; return it }
+                val a = segmentOnce(sq) ?: return null
+                lastModel = "U2NetP"
+                return ttaAverage(sq, a)
+            }
+        }
+    }
+
+    /** میانگین‌گیری آینه‌ای (TTA): ماسک عکس آینه‌ای را برمی‌گرداند و با ماسک اصلی میانگین می‌گیرد. */
+    private fun ttaAverage(sq: Bitmap, a: IntArray): IntArray {
         val w = sq.width; val h = sq.height
         val m = android.graphics.Matrix().apply { preScale(-1f, 1f) }
-        val flipped = Bitmap.createBitmap(sq, 0, 0, w, h, m, true)
-        val b = try { segmentOnce(flipped) } finally { if (flipped !== sq) flipped.recycle() } ?: return a
+        val flipped = try { Bitmap.createBitmap(sq, 0, 0, w, h, m, true) } catch (_: Throwable) { return a }
+        val b = try { segmentOnce(flipped) } catch (_: Throwable) { null }
+            finally { try { if (flipped !== sq) flipped.recycle() } catch (_: Throwable) { } }
+            ?: return a
         // b در حالت آینه‌ای است؛ برگردان و با a میانگین بگیر (لبه‌ها پایدارتر می‌شوند)
         return IntArray(w * h) { i ->
             val y = i / w; val x = i % w
@@ -157,11 +186,14 @@ object AiSegmenter {
     }
 
     private fun segmentOnce(sq: Bitmap): IntArray? {
-        val it = ensureLoaded() ?: return null
+        if (sq.isRecycled) return null
         val w = sq.width; val h = sq.height
         if (w <= 0 || h <= 0) return null
         return try {
+            // v3.5: لود Interpreter هم داخل همین قفل انجام می‌شود؛ قبلاً بیرون
+            // از قفل گرفته می‌شد و close/reset می‌توانست وسط اجرا آن را ببندد.
             synchronized(lock) {
+                val it = ensureLoaded() ?: return null
                 val input = preprocess(sq) ?: return null
                 val outBuf = ByteBuffer.allocateDirect(SIZE * SIZE * 4)
                     .order(ByteOrder.nativeOrder())
