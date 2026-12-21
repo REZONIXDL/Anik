@@ -1,4 +1,4 @@
-assets/fonts/    -> فایل‌های فونت Vazirmatn (مثلاً Vazirmatn-Regular.ttf و Vazirmatn-Bold.ttf) را اینجا بگذارید تا ظاهر دقیقاً مثل نسخه وب شود.
+assets/fonts/    -> فایل‌های فونت شبنم FD (Shabnam-Light/Regular/Medium/Bold.ttf) را اینجا بگذارید؛ اگر نباشند، اپ با فونت پیش‌فرض اندروید کار می‌کند.
 assets/samples/  -> چهار عکس نمونه پروژه وب را با همین نام‌های شروع قرار دهید:
                     sneakers*.jpg  headphones*.jpg  perfume*.jpg  smartwatch*.jpg
                     (همان فایل‌های src/assets/images پروژه AI Studio)

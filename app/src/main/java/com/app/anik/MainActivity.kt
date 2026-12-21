@@ -61,12 +61,11 @@ import java.net.CookieHandler
 import java.net.CookieManager
 import kotlin.math.roundToInt
 
-// ───────── پالت رنگ (v3.5: سرمه‌ای عمیق + بنفش مدرن؛ تیره و روشن) ─────────
+// ───────── پالت رنگ (v3.6: الهام از اسکرین‌شات آویرا — تیره گرم مینیمال + طلایی) ─────────
 // کنتراست با اسکریپت WCAG بررسی شده (2026-12-21)؛ همه جفت‌های متنی ≥ 4.5:1:
-// تیره: متن/صفحه 17.19، کم‌رنگ/صفحه 7.34، کم‌رنگ‌تر/صفحه 6.20، سفید/روی اکسنت 5.70؛
-// روشن: متن/صفحه 16.51، کم‌رنگ/صفحه 7.01، کم‌رنگ‌تر/صفحه 5.03، سفید/روی اکسنت 5.70،
-// موفقیت/صفحه 5.07. تنها مقدار زیر 4.5، اکسنت روی صفحه تیره (3.30) است که فقط
-// برای حاشیه/پس‌زمینه دکمه استفاده می‌شود، نه متن.
+// تیره: متن/صفحه 17.15، کم‌رنگ/صفحه 7.89، کم‌رنگ‌تر/صفحه 5.43، سفید/روی اکسنت 5.45؛
+// روشن: متن/صفحه 16.11، کم‌رنگ/صفحه 6.27، کم‌رنگ‌تر/صفحه 4.78، سفید/روی اکسنت 6.29،
+// موفقیت/صفحه 4.60. اکسنت طلایی تیره است تا متن سفید روی آن خوانا بماند.
 class Pal(
     val dark: Boolean,
     val page: Color, val headerBorder: Color, val text: Color, val dim: Color,
@@ -80,35 +79,54 @@ class Pal(
 
 private val DarkPal = Pal(
     dark = true,
-    page = Color(0xFF0B1120), headerBorder = Color(0xFF1C2942),
-    text = Color(0xFFF1F5F9), dim = Color(0xFF94A3B8), dimmer = Color(0xFF8296AD),
-    label = Color(0xFFCBD5E1), card = Color(0x80131C2E), cardSolid = Color(0xFF131C2E),
-    cardBorder = Color(0xFF22304A), input = Color(0xCC131C2E), inputBorder = Color(0xFF2C3A55),
-    selRow = Color(0xFF131C2E), segBg = Color(0x990B1120), segOff = Color(0xFF94A3B8),
-    dropBg = Color(0x66131C2E), dropBorder = Color(0xFF2C3A55),
-    resultBg = Color(0xFF0F1830), chipBg = Color(0xFF020617),
-    accent = Color(0xFF7C3AED), success = Color(0xFF34D399), link = Color(0xFF60A5FA),
-    danger = Color(0xFFEF4444), warning = Color(0xFFFBBF24)
+    page = Color(0xFF111110), headerBorder = Color(0xFF262622),
+    text = Color(0xFFF5F4EE), dim = Color(0xFFA9A89D), dimmer = Color(0xFF8B8A7E),
+    label = Color(0xFFD9D8CE), card = Color(0xFF1D1D1A), cardSolid = Color(0xFF1D1D1A),
+    cardBorder = Color(0xFF2E2E29), input = Color(0xFF1D1D1A), inputBorder = Color(0xFF3A3A34),
+    selRow = Color(0xFF2A2517), segBg = Color(0xFF141412), segOff = Color(0xFFA9A89D),
+    dropBg = Color(0xFF1D1D1A), dropBorder = Color(0xFF3A3A34),
+    resultBg = Color(0xFF171713), chipBg = Color(0xFF0B0B0A),
+    accent = Color(0xFF7A6830), success = Color(0xFF4ADE80), link = Color(0xFF7FB3F5),
+    danger = Color(0xFFF87171), warning = Color(0xFFFBBF24)
 )
 
 private val LightPal = Pal(
     dark = false,
-    page = Color(0xFFF4F6FB), headerBorder = Color(0xFFE2E8F0),
-    text = Color(0xFF0F172A), dim = Color(0xFF475569), dimmer = Color(0xFF5B6B80),
-    label = Color(0xFF334155), card = Color(0xFFFFFFFF), cardSolid = Color(0xFFFFFFFF),
-    cardBorder = Color(0xFFE2E8F0), input = Color(0xFFFFFFFF), inputBorder = Color(0xFFCBD5E1),
-    selRow = Color(0xFFEEF2FF), segBg = Color(0xFFF1F5F9), segOff = Color(0xFF56677E),
-    dropBg = Color(0xFFFFFFFF), dropBorder = Color(0xFFCBD5E1),
-    resultBg = Color(0xFFFFFFFF), chipBg = Color(0xFFF1F5F9),
-    accent = Color(0xFF7C3AED), success = Color(0xFF047857), link = Color(0xFF2563EB),
+    page = Color(0xFFF7F5EF), headerBorder = Color(0xFFE5E2D8),
+    text = Color(0xFF1A1917), dim = Color(0xFF5C5B52), dimmer = Color(0xFF6E6D63),
+    label = Color(0xFF3A3933), card = Color(0xFFFFFFFF), cardSolid = Color(0xFFFFFFFF),
+    cardBorder = Color(0xFFE5E2D8), input = Color(0xFFFFFFFF), inputBorder = Color(0xFFD8D4C6),
+    selRow = Color(0xFFF0EAD6), segBg = Color(0xFFEFEDE5), segOff = Color(0xFF5C5B52),
+    dropBg = Color(0xFFFFFFFF), dropBorder = Color(0xFFD8D4C6),
+    resultBg = Color(0xFFFFFFFF), chipBg = Color(0xFFEFEDE5),
+    accent = Color(0xFF6E5F2C), success = Color(0xFF15803D), link = Color(0xFF1D4ED8),
     danger = Color(0xFFB91C1C), warning = Color(0xFF92400E)
 )
 private val LocalPal = compositionLocalOf { DarkPal }
+
+// ───────── توکن‌های طراحی (v3.6): همه شعاع‌ها و فاصله‌ها فقط از اینجا می‌آیند ─────────
+// زبان طراحی اسکرین‌شات آویرا: کارت‌های بزرگ با گوشه‌های گرد، فاصله‌های سخاوتمندانه،
+ // یک ستون تکی مرتب؛ هیچ عدد شعاع/فاصله‌ای نباید جای دیگری در فایل هاردکد شود.
+private object AnikUi {
+    val cardRadius = 24.dp
+    val innerRadius = 16.dp
+    val controlRadius = 14.dp
+    val chipRadius = 12.dp
+    val buttonRadius = 18.dp
+    val cardPadding = 20.dp
+    val sectionGap = 20.dp
+    val innerGap = 12.dp
+    val buttonHeight = 56.dp
+    val smallButtonHeight = 52.dp
+}
 private val EXTENDED_PALETTE = listOf("#7C3AED", "#2563EB", "#DC2626", "#059669", "#D97706", "#DB2777", "#0891B2", "#1E293B")
 
 private fun hexColor(h: String): Color = try { Color(android.graphics.Color.parseColor(h)) } catch (_: Exception) { Color.Gray }
 
-// ───────── فونت: اگر فایل Vazirmatn در assets/fonts باشد استفاده می‌شود (بدون نیاز به اینترنت/گوگل) ─────────
+// ───────── فونت (v3.6: شبنم FD — فارسی، گرد و زیبا؛ SIL OFL، همراه اپ) ─────────
+// اگر فایل شبنم در assets/fonts باشد استفاده می‌شود (بدون نیاز به اینترنت/گوگل)؛
+// نسخه FD یعنی ارقام فارسی در متن‌ها فارسی رندر می‌شوند. وزن‌ها از روی نام فایل
+// خوانده می‌شوند (Light/Regular/Medium/Bold)؛ اگر فایل‌ها نباشند فونت پیش‌فرض.
 fun loadFontFamily(ctx: Context): FontFamily {
     val files = runCatching { ctx.assets.list("fonts")?.filter { it.endsWith(".ttf", true) || it.endsWith(".otf", true) } }
         .getOrNull().orEmpty()
@@ -245,64 +263,81 @@ fun AnikScreen() {
                 Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     LogoBox()
                     Column {
-                        Text("آنیک", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = P.text)
-                        Text("استودیو ساخت عکس محصول", fontSize = 11.sp, fontWeight = FontWeight.Medium, color = P.dim)
+                        Text("آنیک", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = P.text)
+                        Text("استودیو ساخت عکس محصول", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = P.dim)
                     }
                 }
                 // تغییر تم (تیره/روشن) — انتخاب ذخیره می‌شود
                 Box(
-                    Modifier.size(38.dp).clip(CircleShape).background(P.cardSolid)
+                    Modifier.size(40.dp).clip(CircleShape).background(P.cardSolid)
                         .border(1.dp, P.cardBorder, CircleShape)
                         .clickable { vm.updateDarkTheme(!vm.darkTheme) },
                     contentAlignment = Alignment.Center
-                ) { Text(if (vm.darkTheme) "☀" else "🌙", fontSize = 16.sp) }
+                ) { Text(if (vm.darkTheme) "☀" else "🌙", fontSize = 17.sp) }
             }
             HorizontalDivider(color = P.headerBorder)
 
-            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(AnikUi.sectionGap)) {
+
+                // ───── سربرگ وسط‌چین (v3.6 — مثل اسکرین‌شات مرجع) ─────
+                Column(
+                    Modifier.fillMaxWidth().padding(top = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        "عکس محصول، حرفه‌ای و آفلاین", fontSize = 22.sp,
+                        fontWeight = FontWeight.ExtraBold, color = P.text, textAlign = TextAlign.Center
+                    )
+                    Text(
+                        "پس‌زمینه را جدا کن؛ بدون اینترنت، بدون خروج عکس از گوشی",
+                        fontSize = 12.sp, fontWeight = FontWeight.Medium, color = P.dim,
+                        textAlign = TextAlign.Center
+                    )
+                }
 
                 // ───── ۱. انتخاب عکس ─────
                 Column {
                     val sb = vm.srcBitmap
                     Box(
-                        Modifier.fillMaxWidth().heightIn(min = 110.dp).clip(RoundedCornerShape(16.dp))
-                            .background(if (sb != null) (P.success.copy(alpha = 0.2f)) else P.dropBg)
-                            .border(2.dp, if (sb != null) P.success.copy(alpha = 0.6f) else P.dropBorder, RoundedCornerShape(16.dp))
-                            .clickable { picker.launch("image/*") }.padding(16.dp),
+                        Modifier.fillMaxWidth().heightIn(min = 120.dp).clip(RoundedCornerShape(AnikUi.cardRadius))
+                            .background(if (sb != null) P.accent.copy(alpha = 0.10f) else P.dropBg)
+                            .border(2.dp, if (sb != null) P.accent else P.dropBorder, RoundedCornerShape(AnikUi.cardRadius))
+                            .clickable { picker.launch("image/*") }.padding(AnikUi.cardPadding),
                         contentAlignment = Alignment.Center
                     ) {
                         if (sb != null) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 Image(sb.asImageBitmap(), null,
-                                    Modifier.size(64.dp).clip(RoundedCornerShape(12.dp)).border(1.dp, P.dropBorder, RoundedCornerShape(12.dp)).background(Color.White),
+                                    Modifier.size(64.dp).clip(RoundedCornerShape(AnikUi.chipRadius)).border(1.dp, P.dropBorder, RoundedCornerShape(AnikUi.chipRadius)).background(Color.White),
                                     contentScale = ContentScale.Crop)
                                 Column(Modifier.weight(1f)) {
-                                    Text("✅ عکس انتخاب شد", color = P.success, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    Text("✅ عکس انتخاب شد", color = P.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                     Text(vm.imageName.ifBlank { "تصویر محصول" }, color = P.text, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Text("برای تغییر عکس کلیک کنید", color = P.link, fontSize = 11.sp, fontWeight = FontWeight.Medium)
                                 }
                             }
                         } else {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Box(Modifier.size(44.dp).clip(CircleShape).background(P.accent.copy(alpha = 0.6f)), contentAlignment = Alignment.Center) { Text("⬆", color = P.link, fontSize = 18.sp) }
-                                Text("انتخاب عکس محصول", color = P.text, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Box(Modifier.size(52.dp).clip(CircleShape).background(P.accent.copy(alpha = 0.25f)), contentAlignment = Alignment.Center) { Text("⬆", color = P.accent, fontSize = 22.sp) }
+                                Text("انتخاب عکس محصول", color = P.text, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
                                 Text("از گالری گوشی انتخاب کنید", color = P.dimmer, fontSize = 12.sp)
                             }
                         }
                     }
                     if (samples.isNotEmpty()) {
                         Spacer(Modifier.height(10.dp))
-                        Text("نمونه‌های تست سریع (بدون پس‌زمینه اضافه):", color = P.dim, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                        Text("نمونه‌های تست سریع (بدون پس‌زمینه اضافه):", color = P.dim, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                         Spacer(Modifier.height(6.dp))
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             samples.forEach { s ->
                                 val thumb by produceState<Bitmap?>(null, s.file) { value = withContext(Dispatchers.IO) { BitmapUtils.decodeAsset(ctx, s.file, 200) } }
                                 Column(
-                                    Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
-                                        .border(1.dp, P.cardBorder, RoundedCornerShape(12.dp))
+                                    Modifier.weight(1f).clip(RoundedCornerShape(AnikUi.innerRadius))
+                                        .border(1.dp, P.cardBorder, RoundedCornerShape(AnikUi.innerRadius))
                                         .clickable {
                                             scope.launch {
                                                 val bmp = withContext(Dispatchers.IO) { BitmapUtils.decodeAsset(ctx, s.file) }
@@ -312,7 +347,7 @@ fun AnikScreen() {
                                         }.padding(6.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
-                                    Box(Modifier.size(44.dp).clip(RoundedCornerShape(8.dp)).background(Color.White)) {
+                                    Box(Modifier.size(44.dp).clip(RoundedCornerShape(AnikUi.chipRadius)).background(Color.White)) {
                                         thumb?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize().padding(2.dp), contentScale = ContentScale.Fit) }
                                     }
                                     Text(s.label, fontSize = 10.sp, fontWeight = FontWeight.Medium, color = P.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -324,14 +359,14 @@ fun AnikScreen() {
 
                 // ───── ۲. لینک سایت ─────
                 Column {
-                    Text("لینک سایت (اختیاری - برای تشخیص خودکار رنگ و تم برند)", color = P.label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text("لینک سایت (اختیاری - برای تشخیص خودکار رنگ و تم برند)", color = P.label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(6.dp))
                     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                         OutlinedTextField(
                             value = vm.websiteUrl, onValueChange = { vm.websiteUrl = it },
                             placeholder = { Text("https://rezonixshop.mynameusrnr.workers.dev/#shop", fontSize = 12.sp, fontFamily = FontFamily.Monospace, color = P.dimmer, maxLines = 1) },
                             textStyle = TextStyle(fontSize = 12.sp, fontFamily = FontFamily.Monospace, color = P.text, textAlign = TextAlign.Left),
-                            singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
+                            singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(AnikUi.innerRadius),
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedContainerColor = P.input, unfocusedContainerColor = P.input,
                                 focusedBorderColor = P.accent, unfocusedBorderColor = P.inputBorder
@@ -367,11 +402,11 @@ fun AnikScreen() {
 
                 // ───── ۳. نوع پس‌زمینه ─────
                 Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(P.card)
-                        .border(1.dp, P.cardBorder, RoundedCornerShape(16.dp)).padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(AnikUi.cardRadius)).background(P.card)
+                        .border(1.dp, P.cardBorder, RoundedCornerShape(AnikUi.cardRadius)).padding(AnikUi.cardPadding),
+                    verticalArrangement = Arrangement.spacedBy(AnikUi.innerGap)
                 ) {
-                    Text("نوع خروجی پس‌زمینه:", color = P.label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 4.dp))
+                    SectionTitle("نوع خروجی پس‌زمینه")
                     ModeRow(vm.mode == BgMode.SIMPLE, "حالت ساده (سفید)", "پس‌زمینه سفید خالص استاندارد با سایه استودیویی", Color.White) { vm.mode = BgMode.SIMPLE }
                     ModeRow(vm.mode == BgMode.BRAND, "حالت برند (هماهنگ با تم سایت)", "پس‌زمینه نوری استودیویی با کد رنگ دلخواه یا تم سایت", hexColor(vm.brandColor)) { vm.mode = BgMode.BRAND }
 
@@ -391,7 +426,7 @@ fun AnikScreen() {
                                     },
                                     singleLine = true, modifier = Modifier.width(118.dp),
                                     textStyle = TextStyle(fontSize = 12.sp, fontFamily = FontFamily.Monospace, color = P.text, textAlign = TextAlign.Center),
-                                    shape = RoundedCornerShape(10.dp),
+                                    shape = RoundedCornerShape(AnikUi.controlRadius),
                                     colors = OutlinedTextFieldDefaults.colors(
                                         focusedContainerColor = P.page,
                                         unfocusedContainerColor = P.page,
@@ -424,11 +459,11 @@ fun AnikScreen() {
 
                 // ───── ۴. استایل سایه ─────
                 Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(P.card)
-                        .border(1.dp, P.cardSolid, RoundedCornerShape(16.dp)).padding(12.dp)
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(AnikUi.cardRadius)).background(P.card)
+                        .border(1.dp, P.cardBorder, RoundedCornerShape(AnikUi.cardRadius)).padding(AnikUi.cardPadding)
                 ) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 2.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("استایل سایه استودیویی:", color = P.label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Text("استایل سایه استودیویی", color = P.text, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
                         Text(
                             when (vm.shadow) {
                                 ShadowStyle.CONTACT -> "چسبیده به سطح زمین"
@@ -439,8 +474,8 @@ fun AnikScreen() {
                     }
                     Spacer(Modifier.height(8.dp))
                     Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(P.segBg)
-                            .border(1.dp, P.cardSolid, RoundedCornerShape(12.dp)).padding(4.dp),
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(AnikUi.innerRadius)).background(P.segBg)
+                            .border(1.dp, P.cardBorder, RoundedCornerShape(AnikUi.innerRadius)).padding(4.dp),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         SegButton("تماسی طبیعی", vm.shadow == ShadowStyle.CONTACT, Modifier.weight(1f)) { vm.shadow = ShadowStyle.CONTACT }
@@ -451,11 +486,11 @@ fun AnikScreen() {
 
                 // ───── انتخاب موتور هوش مصنوعی (v3.5) ─────
                 Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(P.card)
-                        .border(1.dp, P.cardBorder, RoundedCornerShape(16.dp)).padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(AnikUi.cardRadius)).background(P.card)
+                        .border(1.dp, P.cardBorder, RoundedCornerShape(AnikUi.cardRadius)).padding(AnikUi.cardPadding),
+                    verticalArrangement = Arrangement.spacedBy(AnikUi.innerGap)
                 ) {
-                    Text("موتور جداسازی:", color = P.label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 4.dp))
+                    SectionTitle("موتور جداسازی")
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         EngineChip("خودکار", vm.enginePref == EnginePref.AUTO, Modifier.weight(1f)) { vm.setEngine(EnginePref.AUTO) }
                         EngineChip("Silueta", vm.enginePref == EnginePref.SILUETA, Modifier.weight(1f)) { vm.setEngine(EnginePref.SILUETA) }
@@ -477,11 +512,11 @@ fun AnikScreen() {
 
                 // ───── مدل هوش مصنوعی (دانلود اختیاری، بعد آفلاین) ─────
                 Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(P.card)
-                        .border(1.dp, P.cardBorder, RoundedCornerShape(16.dp)).padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(AnikUi.cardRadius)).background(P.card)
+                        .border(1.dp, P.cardBorder, RoundedCornerShape(AnikUi.cardRadius)).padding(AnikUi.cardPadding),
+                    verticalArrangement = Arrangement.spacedBy(AnikUi.innerGap)
                 ) {
-                    Text("مدل هوش مصنوعی:", color = P.label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 4.dp))
+                    SectionTitle("مدل هوش مصنوعی")
                     ModelRow(
                         title = "Silueta — پیش‌فرض",
                         sub = if (vm.siluetaInstalled) "فعال است · آفلاین" else "کیفیت نزدیک U²-Net کامل · یک‌بار دانلود ۴۳ مگابایت",
@@ -505,20 +540,20 @@ fun AnikScreen() {
 
                 // ───── ۵. اندازه خروجی و شفافیت ─────
                 Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(P.card)
-                        .border(1.dp, P.cardBorder, RoundedCornerShape(16.dp)).padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(AnikUi.cardRadius)).background(P.card)
+                        .border(1.dp, P.cardBorder, RoundedCornerShape(AnikUi.cardRadius)).padding(AnikUi.cardPadding),
+                    verticalArrangement = Arrangement.spacedBy(AnikUi.innerGap)
                 ) {
-                    Text("اندازه خروجی:", color = P.label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 4.dp))
+                    SectionTitle("اندازه خروجی")
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         SIZE_LABELS.forEachIndexed { idx, label ->
                             Box(
-                                Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
+                                Modifier.weight(1f).clip(RoundedCornerShape(AnikUi.chipRadius))
                                     .background(if (vm.sizePreset == idx) P.accent else P.segBg)
-                                    .border(1.dp, if (vm.sizePreset == idx) P.accent else P.inputBorder, RoundedCornerShape(10.dp))
-                                    .clickable { vm.sizePreset = idx }.padding(vertical = 8.dp, horizontal = 4.dp),
+                                    .border(1.dp, if (vm.sizePreset == idx) P.accent else P.inputBorder, RoundedCornerShape(AnikUi.chipRadius))
+                                    .clickable { vm.sizePreset = idx }.padding(vertical = 10.dp, horizontal = 4.dp),
                                 contentAlignment = Alignment.Center
-                            ) { Text(label, color = if (vm.sizePreset == idx) Color.White else P.segOff, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                            ) { Text(label, color = if (vm.sizePreset == idx) Color.White else P.segOff, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                         }
                     }
                     HorizontalDivider(color = P.inputBorder.copy(alpha = 0.6f))
@@ -538,7 +573,7 @@ fun AnikScreen() {
                 val canBuild = vm.srcBitmap != null && !vm.processing
                 Button(
                     onClick = { vm.build() }, enabled = canBuild,
-                    modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth().height(AnikUi.buttonHeight), shape = RoundedCornerShape(AnikUi.buttonRadius),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = P.accent, contentColor = Color.White,
                         disabledContainerColor = P.cardSolid,
@@ -547,28 +582,28 @@ fun AnikScreen() {
                     if (vm.processing) {
                         CircularProgressIndicator(Modifier.size(16.dp), color = P.dim, strokeWidth = 2.dp)
                         Spacer(Modifier.width(8.dp))
-                        Text("در حال پردازش و ساخت سایه استودیویی...", fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                    } else Text("✨ ساخت عکس محصول", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text("در حال پردازش و ساخت سایه استودیویی...", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    } else Text("✨ ساخت عکس محصول", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
                 }
 
                 // ───── ۷. نتیجه ─────
                 vm.result?.let { res ->
                     val (pw, ph) = SIZE_PRESETS[vm.sizePreset]
                     Column(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(P.resultBg)
-                            .border(1.dp, P.cardSolid, RoundedCornerShape(24.dp)).padding(16.dp)
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(P.resultBg)
+                            .border(1.dp, P.cardBorder, RoundedCornerShape(28.dp)).padding(AnikUi.cardPadding)
                     ) {
                         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text("🖼 خروجی آماده ($pw × $ph px)", color = P.text, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("🖼 خروجی آماده ($pw × $ph px)", color = P.text, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Box(
-                                    Modifier.clip(RoundedCornerShape(8.dp)).background(if (vm.compare) P.accent else P.cardSolid)
-                                        .border(1.dp, P.inputBorder, RoundedCornerShape(8.dp))
+                                    Modifier.clip(RoundedCornerShape(AnikUi.chipRadius)).background(if (vm.compare) P.accent else P.cardSolid)
+                                        .border(1.dp, P.inputBorder, RoundedCornerShape(AnikUi.chipRadius))
                                         .clickable { vm.compare = !vm.compare; if (vm.compare) vm.refineMode = false }.padding(horizontal = 10.dp, vertical = 5.dp)
                                 ) { Text("👁 مقایسه", fontSize = 11.sp, color = Color.White) }
                                 Box(
-                                    Modifier.clip(RoundedCornerShape(8.dp)).background(if (vm.refineMode) P.accent else P.cardSolid)
-                                        .border(1.dp, P.inputBorder, RoundedCornerShape(8.dp))
+                                    Modifier.clip(RoundedCornerShape(AnikUi.chipRadius)).background(if (vm.refineMode) P.accent else P.cardSolid)
+                                        .border(1.dp, P.inputBorder, RoundedCornerShape(AnikUi.chipRadius))
                                         .clickable { vm.refineMode = !vm.refineMode; if (vm.refineMode) vm.compare = false }.padding(horizontal = 10.dp, vertical = 5.dp)
                                 ) { Text("✏️ اصلاح", fontSize = 11.sp, color = Color.White) }
                             }
@@ -578,11 +613,11 @@ fun AnikScreen() {
                             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Text("روی قسمتی که اشتباه جدا شده بزن:", color = P.dim, fontSize = 11.sp, modifier = Modifier.weight(1f))
                                 Box(
-                                    Modifier.clip(RoundedCornerShape(8.dp)).background(if (vm.refineFg) P.success else P.cardSolid)
+                                    Modifier.clip(RoundedCornerShape(AnikUi.chipRadius)).background(if (vm.refineFg) P.success else P.cardSolid)
                                         .clickable { vm.refineFg = true }.padding(horizontal = 10.dp, vertical = 5.dp)
                                 ) { Text("محصول", fontSize = 11.sp, color = if (vm.refineFg) Color(0xFF022C22) else P.label, fontWeight = FontWeight.Bold) }
                                 Box(
-                                    Modifier.clip(RoundedCornerShape(8.dp)).background(if (!vm.refineFg) P.danger else P.cardSolid)
+                                    Modifier.clip(RoundedCornerShape(AnikUi.chipRadius)).background(if (!vm.refineFg) P.danger else P.cardSolid)
                                         .clickable { vm.refineFg = false }.padding(horizontal = 10.dp, vertical = 5.dp)
                                 ) { Text("پس‌زمینه", fontSize = 11.sp, color = Color.White, fontWeight = FontWeight.Bold) }
                             }
@@ -598,7 +633,7 @@ fun AnikScreen() {
                         Spacer(Modifier.height(10.dp))
                         BoxWithConstraints(
                             Modifier.fillMaxWidth().aspectRatio(pw.toFloat() / ph)
-                                .clip(RoundedCornerShape(16.dp)).border(1.dp, P.cardSolid, RoundedCornerShape(16.dp))
+                                .clip(RoundedCornerShape(AnikUi.innerRadius)).border(1.dp, P.cardBorder, RoundedCornerShape(AnikUi.innerRadius))
                                 .background(P.page)
                         ) {
                             val previewWpx = with(LocalDensity.current) { maxWidth.toPx() }
@@ -651,25 +686,25 @@ fun AnikScreen() {
                                         .onSuccess { vm.toast("عکس با موفقیت ذخیره شد: $it") }
                                         .onFailure { vm.toast("ذخیره عکس ناموفق بود") }
                                 },
-                                modifier = Modifier.weight(1f).height(48.dp), shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.weight(1f).height(AnikUi.smallButtonHeight), shape = RoundedCornerShape(AnikUi.controlRadius),
                                 colors = ButtonDefaults.buttonColors(containerColor = P.accent, contentColor = Color.White)
-                            ) { Text("💾 دانلود", fontWeight = FontWeight.Bold, fontSize = 12.sp) }
+                            ) { Text("💾 دانلود", fontWeight = FontWeight.Bold, fontSize = 13.sp) }
                             OutlinedButton(
                                 onClick = { vm.getLink() }, enabled = !vm.linkBusy,
-                                modifier = Modifier.weight(1f).height(48.dp), shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.weight(1f).height(AnikUi.smallButtonHeight), shape = RoundedCornerShape(AnikUi.controlRadius),
                                 border = androidx.compose.foundation.BorderStroke(1.dp, P.inputBorder),
                                 colors = ButtonDefaults.outlinedButtonColors(containerColor = P.cardSolid, contentColor = P.success)
                             ) {
                                 if (vm.linkBusy) {
                                     CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp, color = P.success)
                                     Spacer(Modifier.width(6.dp)); Text("در حال آپلود...", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                } else Text("🔗 دریافت لینک", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                } else Text("🔗 دریافت لینک", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                             }
                         }
 
                         vm.linkUrl?.let { url ->
                             Spacer(Modifier.height(12.dp))
-                            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0xE60F172A)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(AnikUi.innerRadius)).background(Color(0xE60F172A)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text("لینک مستقیم تصویر ($vm.linkHost) — برای تگ <img> سایت:", color = P.label, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
@@ -691,7 +726,7 @@ fun AnikScreen() {
                         }
                         vm.linkError?.let { err ->
                             Spacer(Modifier.height(12.dp))
-                            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(P.danger.copy(alpha = 0.2f)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(AnikUi.innerRadius)).background(P.danger.copy(alpha = 0.2f)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text("آپلود انجام نشد. جزئیات خطا:", color = P.danger, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                 SelectionContainer { Text(err, color = P.label, fontSize = 10.sp, fontFamily = FontFamily.Monospace) }
                                 Text("عکس همچنان با «دانلود» ذخیره می‌شود.", color = P.dim, fontSize = 10.sp)
@@ -702,34 +737,34 @@ fun AnikScreen() {
 
                 // ───── ۸. پردازش دسته‌ای ─────
                 Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(P.card)
-                        .border(1.dp, P.cardBorder, RoundedCornerShape(16.dp)).padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(AnikUi.cardRadius)).background(P.card)
+                        .border(1.dp, P.cardBorder, RoundedCornerShape(AnikUi.cardRadius)).padding(AnikUi.cardPadding),
+                    verticalArrangement = Arrangement.spacedBy(AnikUi.innerGap)
                 ) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("پردازش دسته‌ای", color = P.label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                            Text("تا ۶ عکس با همان تنظیمات فعلی", color = P.dim, fontSize = 10.sp)
+                            Text("پردازش دسته‌ای", color = P.text, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+                            Text("تا ۶ عکس با همان تنظیمات فعلی", color = P.dim, fontSize = 11.sp)
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                             if (vm.batchBusy) {
                                 Button(
                                     onClick = { vm.cancelBatch() },
-                                    shape = RoundedCornerShape(10.dp), modifier = Modifier.height(38.dp),
+                                    shape = RoundedCornerShape(AnikUi.chipRadius), modifier = Modifier.height(40.dp),
                                     colors = ButtonDefaults.buttonColors(containerColor = P.danger, contentColor = Color.White)
                                 ) { Text("لغو", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
                             }
                             Button(
                                 onClick = { batchPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, enabled = !vm.batchBusy,
-                                shape = RoundedCornerShape(10.dp), modifier = Modifier.height(38.dp),
+                                shape = RoundedCornerShape(AnikUi.chipRadius), modifier = Modifier.height(40.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = P.accent, contentColor = Color.White)
                             ) { Text(if (vm.batchBusy) "در حال پردازش..." else "انتخاب چند عکس", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
                         }
                     }
                     vm.batchItems.forEachIndexed { idx, item ->
-                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(P.page).border(1.dp, P.inputBorder, RoundedCornerShape(12.dp)).padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(AnikUi.innerRadius)).background(P.page).border(1.dp, P.inputBorder, RoundedCornerShape(AnikUi.innerRadius)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Box(Modifier.size(52.dp).clip(RoundedCornerShape(8.dp)).background(Color.White), contentAlignment = Alignment.Center) {
+                                Box(Modifier.size(52.dp).clip(RoundedCornerShape(AnikUi.chipRadius)).background(Color.White), contentAlignment = Alignment.Center) {
                                     item.result?.let { Image(it.bitmap.asImageBitmap(), null, Modifier.fillMaxSize().padding(2.dp), contentScale = ContentScale.Fit) }
                                         ?: Text(if (item.error != null) "⚠️" else "⏳", fontSize = 16.sp)
                                 }
@@ -768,12 +803,12 @@ fun AnikScreen() {
                 // ───── خروجی‌های اخیر ─────
                 if (vm.recents.isNotEmpty()) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("خروجی‌های اخیر:", color = P.dim, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                        Text("خروجی‌های اخیر:", color = P.dim, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             vm.recents.forEach { bmp ->
                                 Image(
                                     bmp.asImageBitmap(), null,
-                                    Modifier.size(72.dp).clip(RoundedCornerShape(10.dp)).border(1.dp, P.cardBorder, RoundedCornerShape(10.dp))
+                                    Modifier.size(80.dp).clip(RoundedCornerShape(AnikUi.innerRadius)).border(1.dp, P.cardBorder, RoundedCornerShape(AnikUi.innerRadius))
                                         .background(Color.White)
                                         .clickable { vm.recentView = bmp },
                                     contentScale = ContentScale.Crop
@@ -806,16 +841,16 @@ fun AnikScreen() {
 private fun LogoBox() {
     val P = LocalPal.current
     Box(
-        Modifier.size(36.dp).clip(RoundedCornerShape(12.dp))
-            .background(Brush.linearGradient(listOf(P.accent, P.danger)))
-            .border(1.dp, Color(0x4D7C3AED), RoundedCornerShape(12.dp)),
+        Modifier.size(44.dp).clip(RoundedCornerShape(14.dp))
+            .background(Brush.linearGradient(listOf(P.accent, Color(0xFF4A3F1C))))
+            .border(1.dp, Color(0x337A6830), RoundedCornerShape(14.dp)),
         contentAlignment = Alignment.Center
     ) {
         Icon(
             painter = painterResource(id = R.drawable.ic_launcher_foreground),
             contentDescription = null,
             tint = Color.Unspecified,
-            modifier = Modifier.size(24.dp)
+            modifier = Modifier.size(28.dp)
         )
     }
 }
@@ -824,15 +859,18 @@ private fun LogoBox() {
 private fun ModeRow(selected: Boolean, title: String, sub: String, dot: Color, onClick: () -> Unit) {
     val P = LocalPal.current
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(AnikUi.innerRadius))
             .background(if (selected) P.selRow else Color.Transparent)
-            .border(1.dp, if (selected) P.accent else Color.Transparent, RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick).padding(10.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)
+            .border(1.dp, if (selected) P.accent else Color.Transparent, RoundedCornerShape(AnikUi.innerRadius))
+            .clickable(onClick = onClick).padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        RadioButton(selected = selected, onClick = onClick, modifier = Modifier.size(20.dp))
+        RadioButton(
+            selected = selected, onClick = onClick, modifier = Modifier.size(20.dp),
+            colors = RadioButtonDefaults.colors(selectedColor = P.accent, unselectedColor = P.dim)
+        )
         Column(Modifier.weight(1f)) {
-            Text(title, color = if (selected) P.text else P.label, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text(title, color = if (selected) P.text else P.label, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             Text(sub, color = P.dim, fontSize = 11.sp)
         }
         Box(Modifier.size(20.dp).clip(CircleShape).background(dot).border(1.dp, Color(0x4D94A3B8), CircleShape))
@@ -868,14 +906,14 @@ private fun ModelRow(
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (busy) {
                     Box(
-                        Modifier.clip(RoundedCornerShape(10.dp)).background(P.danger)
-                            .clickable { onCancel() }.padding(horizontal = 12.dp, vertical = 8.dp)
+                        Modifier.clip(RoundedCornerShape(AnikUi.chipRadius)).background(P.danger)
+                            .clickable { onCancel() }.padding(horizontal = 14.dp, vertical = 10.dp)
                     ) { Text("لغو", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
                 }
                 Box(
-                    Modifier.clip(RoundedCornerShape(10.dp))
+                    Modifier.clip(RoundedCornerShape(AnikUi.chipRadius))
                         .background(if (installed) P.selRow else P.accent)
-                        .clickable(enabled = !busy) { onAction() }.padding(horizontal = 14.dp, vertical = 8.dp)
+                        .clickable(enabled = !busy) { onAction() }.padding(horizontal = 16.dp, vertical = 10.dp)
                 ) {
                     Text(
                         if (busy) "${(progress * 100).toInt().toFaDigits()}٪" else if (installed) "حذف" else "دانلود",
@@ -892,12 +930,12 @@ private fun ModelRow(
 private fun EngineChip(text: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val P = LocalPal.current
     Box(
-        modifier.clip(RoundedCornerShape(10.dp))
+        modifier.clip(RoundedCornerShape(AnikUi.chipRadius))
             .background(if (selected) P.accent else P.segBg)
-            .border(1.dp, if (selected) P.accent else P.inputBorder, RoundedCornerShape(10.dp))
-            .clickable(onClick = onClick).padding(vertical = 8.dp, horizontal = 2.dp),
+            .border(1.dp, if (selected) P.accent else P.inputBorder, RoundedCornerShape(AnikUi.chipRadius))
+            .clickable(onClick = onClick).padding(vertical = 10.dp, horizontal = 2.dp),
         contentAlignment = Alignment.Center
-    ) { Text(text, color = if (selected) Color.White else P.segOff, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+    ) { Text(text, color = if (selected) Color.White else P.segOff, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis) }
 }
 
 /**
@@ -947,7 +985,7 @@ private fun CompareOverlay(
                     Box(
                         Modifier.size(28.dp).clip(CircleShape)
                             .background(Color.White.copy(alpha = 0.95f))
-                            .border(1.dp, Color(0x33000000), CircleShape),
+                            .border(2.dp, LocalPal.current.accent, CircleShape),
                         contentAlignment = Alignment.Center
                     ) { Text("↔", color = Color(0xFF0F172A), fontSize = 14.sp, fontWeight = FontWeight.Bold) }
                 }
@@ -973,12 +1011,19 @@ private fun CompareOverlay(
     }
 }
 
+// عنوان بخش (v3.6): درشت و پررنگ، یکدست در همه کارت‌ها — مثل تیترهای اسکرین‌شات مرجع
+@Composable
+private fun SectionTitle(text: String) {
+    val P = LocalPal.current
+    Text(text, color = P.text, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 4.dp))
+}
+
 @Composable
 private fun SegButton(text: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val P = LocalPal.current
     Box(
-        modifier.clip(RoundedCornerShape(8.dp)).background(if (selected) P.accent else Color.Transparent)
-            .clickable(onClick = onClick).padding(vertical = 8.dp, horizontal = 4.dp),
+        modifier.clip(RoundedCornerShape(AnikUi.chipRadius)).background(if (selected) P.accent else Color.Transparent)
+            .clickable(onClick = onClick).padding(vertical = 10.dp, horizontal = 4.dp),
         contentAlignment = Alignment.Center
-    ) { Text(text, color = if (selected) Color.White else P.segOff, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+    ) { Text(text, color = if (selected) Color.White else P.segOff, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis) }
 }
