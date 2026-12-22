@@ -9,18 +9,21 @@ import org.tensorflow.lite.DataType
 import org.tensorflow.lite.Interpreter
 
 /**
- * موتور هوش مصنوعی آفلاین (v3.5) — سه سطح + کلاسیک، همه آفلاین بعد از نصب:
+ * موتور هوش مصنوعی آفلاین (v3.9) — سه سطح + کلاسیک، همه آفلاین بعد از نصب:
  *
  *  ۱. ORMBG (اولترا، دانلودی ~۱۷۶ مگ): بهترین کیفیت — کلاس IS-Net، ورودی ۱۰۲۴.
- *  ۲. Silueta (پیش‌فرض، دانلودی ~۴۳ مگ): نزدیک U²-Net کامل، ورودی ۳۲۰، MIT.
- *     در v3.5 میانگین‌گیری آینه‌ای (TTA) هم به Silueta اضافه شد؛ لبه‌ها
- *     پایدارتر می‌شوند (روی عکس تست واقعی تایید شد).
+ *  ۲. BiRefNet-Lite (پیش‌فرض، دانلودی ~۱۶۳ مگ): یک نسل جدیدتر از U²-Net
+ *     (ستون فقرات Swin-Tiny)، ورودی ۵۱۲، خروجی logits با sigmoid، MIT.
+ *     میانگین‌گیری آینه‌ای (TTA) دارد؛ لبه‌ها پایدارتر می‌شوند.
+ *     نکته: اندازه واقعی فایل ۱۶۳ مگ است، نه ~۵۰ مگی که README مخزن
+ *     ادعا می‌کند (تاییدشده با دانلود و SHA-256) — تست حافظه روی گوشی
+ *     هنوز مانده (در سندباکس پیک ~۳٫۳ گیگ بود).
  *  ۳. U2NetP (داخل APK، ۴٫۵۶ مگ): همیشه در دسترس؛ اگر دو مدل بالا نصب
  *     نباشند، همین استفاده می‌شود.
  *  ۴. کلاسیک: بدون AI — فقط موتور کلاسیک ImageProcessor.
  *
  * انتخاب موتور (EnginePref) از v3.5: کاربر می‌تواند موتور را مستقیم انتخاب
- * کند؛ AUTO همان رفتار قبلی است (ORMBG، بعد Silueta، بعد U2NetP).
+ * کند؛ AUTO همان رفتار قبلی است (ORMBG، بعد BiRefNet، بعد U2NetP).
  *
  * اگر هیچ‌کدام در دسترس نباشد، segment() مقدار null می‌دهد و ImageProcessor
  * به‌طور خودکار به موتور کلاسیک برمی‌گردد — اپ هیچ‌وقت به‌خاطر موتور AI
@@ -33,7 +36,7 @@ import org.tensorflow.lite.Interpreter
  *  - ورودی بازیافت‌شده (isRecycled) همان اول رد می‌شود؛ قبلاً چرخش آینه‌ای
  *    (TTA) روی بیت‌مپ بازیافت‌شده بدون try/catch صدا می‌شد و کرش می‌داد.
  */
-enum class EnginePref { AUTO, SILUETA, ORMBG, U2NETP, CLASSIC }
+enum class EnginePref { AUTO, BIREFNET, ORMBG, U2NETP, CLASSIC }
 
 object AiSegmenter {
 
@@ -65,8 +68,22 @@ object AiSegmenter {
     /** فقط Context برنامه را نگه می‌دارد؛ هیچ ورودی/خروجی اینجا انجام نمی‌شود. */
     fun init(context: Context) {
         appContext = context.applicationContext
-        SiluetaSegmenter.init(context)
+        BiRefNetSegmenter.init(context)
         OrmbgSegmenter.init(context)
+        cleanupLegacySilueta(context)
+    }
+
+    /**
+     * پاک‌سازی فایل قدیمی Silueta (v3.9 — مدل پیش‌فرض عوض شد): فایل ۴۳ مگابایتی
+     * دیگر هیچ‌جا خوانده نمی‌شود؛ بی‌سروصدا حذف می‌شود تا حافظه گوشی آزاد شود.
+     * فقط فایل مدل و نیمه‌کاره‌اش حذف می‌شوند؛ بقیه پوشه models دست نمی‌خورد.
+     */
+    private fun cleanupLegacySilueta(context: Context) {
+        try {
+            val dir = File(context.applicationContext.filesDir, "models")
+            File(dir, "silueta.onnx").takeIf { it.exists() }?.delete()
+            File(dir, "silueta.onnx.part").takeIf { it.exists() }?.delete()
+        } catch (_: Throwable) { }
     }
 
     /** آیا موتور AI آماده است؟ اولین فراخوانی مدل را لود می‌کند. */
@@ -79,7 +96,7 @@ object AiSegmenter {
             try { interpreter?.close() } catch (_: Throwable) { }
             interpreter = null
         }
-        SiluetaSegmenter.reset()
+        BiRefNetSegmenter.reset()
         OrmbgSegmenter.reset()
     }
 
@@ -144,8 +161,8 @@ object AiSegmenter {
     fun segment(sq: Bitmap, pref: EnginePref = EnginePref.AUTO): IntArray? {
         if (sq.isRecycled || sq.width <= 0 || sq.height <= 0) return null
         when (pref) {
-            EnginePref.SILUETA -> {
-                SiluetaSegmenter.segment(sq)?.let { lastModel = "Silueta"; return it }
+            EnginePref.BIREFNET -> {
+                BiRefNetSegmenter.segment(sq)?.let { lastModel = "BiRefNet"; return it }
                 return null // موتور انتخاب‌شده نصب نیست؛ کلاسیک جایگزین می‌شود
             }
             EnginePref.ORMBG -> {
@@ -159,10 +176,10 @@ object AiSegmenter {
             }
             EnginePref.CLASSIC -> return null
             EnginePref.AUTO -> {
-                // v3.4: اول ORMBG (اگر کاربر دانلود کرده)، بعد Silueta (پیش‌فرض دانلودی)،
+                // v3.4: اول ORMBG (اگر کاربر دانلود کرده)، بعد BiRefNet (پیش‌فرض دانلودی)،
                 // وگرنه U2NetP داخل APK با میانگین‌گیری آینه‌ای (TTA).
                 OrmbgSegmenter.segment(sq)?.let { lastModel = "ORMBG"; return it }
-                SiluetaSegmenter.segment(sq)?.let { lastModel = "Silueta"; return it }
+                BiRefNetSegmenter.segment(sq)?.let { lastModel = "BiRefNet"; return it }
                 val a = segmentOnce(sq) ?: return null
                 lastModel = "U2NetP"
                 return ttaAverage(sq, a)
@@ -269,7 +286,7 @@ object AiSegmenter {
             try { interpreter?.close() } catch (_: Throwable) { }
             interpreter = null
         }
-        SiluetaSegmenter.close()
+        BiRefNetSegmenter.close()
         OrmbgSegmenter.close()
     }
 }

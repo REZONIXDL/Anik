@@ -24,6 +24,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,7 +32,6 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.asImageBitmap
@@ -43,7 +43,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
@@ -57,6 +56,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
@@ -70,12 +70,11 @@ import java.net.CookieHandler
 import java.net.CookieManager
 import kotlin.math.roundToInt
 
-// ───────── پالت رنگ (v3.7: هویت اختصاصی آنیک — «تیل‌جوهر استودیویی») ─────────
-// تیره: جوهر فیروزه‌ای عمیق + اکسنت فیروزه‌ای درخشان؛ روشن: کاغذ نعنایی + همان
-// فیروزه‌ای تیره‌تر. اکسنتِ متن (accentText) جدا از اکسنتِ دکمه است تا متن روی
-// پس‌زمینه تیره هم خوانا بماند؛ جعبه کد (codeBg) در هر دو تم تیره است تا لینک
-// همیشه خوانا باشد. کنتراست با اسکریپت WCAG بررسی شده (2026-12-21)؛ همه
-// جفت‌های متنی ≥ 4.5:1 در هر دو تم.
+// ───────── پالت رنگ (v3.9: خنثی مینیمال — سبز خیلی کمتر شد؛ فیروزه‌ای فقط
+// روی دکمه فراخوان انتخاب عکس و نقطه وسط لوگو است؛ بقیه خنثی است.
+// حالت انتخاب‌شده: پرکننده روشن (selFill) با متن جوهر (onSel) — در تم تیره
+// سفیدِ مات روی کارت تیره، در تم روشن جوهر روی کارت سفید. کنتراست همه
+// جفت‌های متنی ≥ 4.5:1 حفظ شده (selFill/onSel در هر دو تم ~15:1 است).
 class Pal(
     val dark: Boolean,
     val page: Color, val headerBorder: Color, val text: Color, val dim: Color,
@@ -87,58 +86,63 @@ class Pal(
     val danger: Color, val warning: Color,
     val accentText: Color, val accentDark: Color,
     val codeBg: Color, val codeText: Color, val codeSuccess: Color, val codeLink: Color,
-    val dangerFill: Color, val onSuccess: Color, val onDanger: Color
+    val dangerFill: Color, val onSuccess: Color, val onDanger: Color,
+    val selFill: Color, val onSel: Color, val focusBorder: Color, val logoInner: Color
 )
 
 private val DarkPal = Pal(
     dark = true,
-    page = Color(0xFF07110F), headerBorder = Color(0xFF1C2B26),
-    text = Color(0xFFEFF7F3), dim = Color(0xFFA9BFB5), dimmer = Color(0xFF8BA79C),
-    label = Color(0xFFD6E5DE), card = Color(0xFF0F1E1A), cardSolid = Color(0xFF0F1E1A),
-    cardBorder = Color(0xFF22332E), input = Color(0xFF0F1E1A), inputBorder = Color(0xFF2E423B),
-    selRow = Color(0xFF12332E), segBg = Color(0xFF0A1713), segOff = Color(0xFFA9BFB5),
-    dropBg = Color(0xFF0F1E1A), dropBorder = Color(0xFF2E423B),
-    resultBg = Color(0xFF0C1815), chipBg = Color(0xFF08110F),
+    page = Color(0xFF0E0F11), headerBorder = Color(0xFF232428),
+    text = Color(0xFFF2F2EC), dim = Color(0xFFA9A9A3), dimmer = Color(0xFF84847E),
+    label = Color(0xFFD5D5CE), card = Color(0xFF17181C), cardSolid = Color(0xFF17181C),
+    cardBorder = Color(0xFF26272C), input = Color(0xFF17181C), inputBorder = Color(0xFF2E2F35),
+    selRow = Color(0xFF1B1C20), segBg = Color(0xFF101114), segOff = Color(0xFFA9A9A3),
+    dropBg = Color(0xFF17181C), dropBorder = Color(0xFF2E2F35),
+    resultBg = Color(0xFF17181C), chipBg = Color(0xFF101114),
     accent = Color(0xFF0E7569), success = Color(0xFF4ADE80), link = Color(0xFF7FB3F5),
     danger = Color(0xFFF87171), warning = Color(0xFFFBBF24),
     accentText = Color(0xFF34D3BE), accentDark = Color(0xFF0A5C51),
     codeBg = Color(0xFF0F172A), codeText = Color(0xFFE2E8F0), codeSuccess = Color(0xFF4ADE80),
     codeLink = Color(0xFF7FB3F5), dangerFill = Color(0xFFDC2626),
-    onSuccess = Color(0xFF022C22), onDanger = Color(0xFF3F0D0D)
+    onSuccess = Color(0xFF022C22), onDanger = Color(0xFF3F0D0D),
+    selFill = Color(0xFFEDEDE6), onSel = Color(0xFF101012),
+    focusBorder = Color(0xFF4A4B52), logoInner = Color(0xFF8A8A84)
 )
 
 private val LightPal = Pal(
     dark = false,
-    page = Color(0xFFEFF4F1), headerBorder = Color(0xFFDDE7E2),
-    text = Color(0xFF0E1A16), dim = Color(0xFF55685F), dimmer = Color(0xFF57685F),
-    label = Color(0xFF33463E), card = Color(0xFFFFFFFF), cardSolid = Color(0xFFFFFFFF),
-    cardBorder = Color(0xFFDDE7E2), input = Color(0xFFFFFFFF), inputBorder = Color(0xFFC9D6CF),
-    selRow = Color(0xFFDDEEE7), segBg = Color(0xFFE7EEEA), segOff = Color(0xFF55685F),
-    dropBg = Color(0xFFFFFFFF), dropBorder = Color(0xFFC9D6CF),
-    resultBg = Color(0xFFFFFFFF), chipBg = Color(0xFFE7EEEA),
+    page = Color(0xFFF4F4F0), headerBorder = Color(0xFFE2E2DC),
+    text = Color(0xFF101012), dim = Color(0xFF5C5C58), dimmer = Color(0xFF767672),
+    label = Color(0xFF33332F), card = Color(0xFFFFFFFF), cardSolid = Color(0xFFFFFFFF),
+    cardBorder = Color(0xFFE2E2DC), input = Color(0xFFFFFFFF), inputBorder = Color(0xFFD5D5CE),
+    selRow = Color(0xFFEDEDE6), segBg = Color(0xFFF0F0EA), segOff = Color(0xFF5C5C58),
+    dropBg = Color(0xFFFFFFFF), dropBorder = Color(0xFFD5D5CE),
+    resultBg = Color(0xFFFFFFFF), chipBg = Color(0xFFF0F0EA),
     accent = Color(0xFF0B6B5C), success = Color(0xFF146C33), link = Color(0xFF1D4ED8),
     danger = Color(0xFFB91C1C), warning = Color(0xFF92400E),
     accentText = Color(0xFF0B6B5C), accentDark = Color(0xFF085048),
     codeBg = Color(0xFF0F172A), codeText = Color(0xFFE2E8F0), codeSuccess = Color(0xFF4ADE80),
     codeLink = Color(0xFF93C5FD), dangerFill = Color(0xFFB91C1C),
-    onSuccess = Color(0xFFFFFFFF), onDanger = Color(0xFFFFFFFF)
+    onSuccess = Color(0xFFFFFFFF), onDanger = Color(0xFFFFFFFF),
+    selFill = Color(0xFF101012), onSel = Color(0xFFFFFFFF),
+    focusBorder = Color(0xFF6B7280), logoInner = Color(0xFF8A8A84)
 )
 private val LocalPal = compositionLocalOf { DarkPal }
 
-// ───────── توکن‌های طراحی (v3.7): همه شعاع‌ها و فاصله‌ها فقط از اینجا می‌آیند ─────────
-// هویت آنیک: گوشه‌های کمتر گرد از v3.6 (۲۰ به‌جای ۲۴)، کارت‌هایی با «برقِ لبه»
-// (گرادیان ملایم از بالا) و نشانه مربع فیروزه‌ای کنار تیتر هر بخش؛ هیچ عدد
+// ───────── توکن‌های طراحی (v3.9): فشرده و مینیمال — صفحه اصلی باید در یک
+// صفحه ۸۴۴dp جا شود و اسکرول بی‌خود نداشته باشد؛ پس شعاع‌ها و فاصله‌ها
+// کوچک‌تر شدند (کارت ۱۶، فاصله بخش‌ها ۱۰، دکمه ساخت ۵۲). هیچ عدد
 // شعاع/فاصله‌ای نباید جای دیگری در فایل هاردکد شود.
 private object AnikUi {
-    val cardRadius = 20.dp
+    val cardRadius = 16.dp
     val innerRadius = 14.dp
     val controlRadius = 12.dp
     val chipRadius = 10.dp
-    val buttonRadius = 16.dp
-    val cardPadding = 18.dp
-    val sectionGap = 18.dp
+    val buttonRadius = 14.dp
+    val cardPadding = 12.dp
+    val sectionGap = 10.dp
     val innerGap = 10.dp
-    val buttonHeight = 56.dp
+    val buttonHeight = 52.dp
     val smallButtonHeight = 52.dp
 }
 private val EXTENDED_PALETTE = listOf("#7C3AED", "#2563EB", "#DC2626", "#059669", "#D97706", "#DB2777", "#0891B2", "#1E293B")
@@ -150,11 +154,6 @@ private fun Modifier.dashedBorder(color: Color, width: Dp, radius: Dp, dash: Dp 
     val stroke = Stroke(width = width.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(dash.toPx(), gap.toPx()), 0f))
     drawRoundRect(color = color, style = stroke, cornerRadius = CornerRadius(radius.toPx()))
 }
-
-// ───────── برقِ لبه کارت (v3.7 — گرادیان ملایم از بالای کارت، حس نور استودیو) ─────────
-private fun Modifier.cardSheen(card: Color, top: Color): Modifier = this.background(
-    Brush.verticalGradient(0.0f to top, 0.16f to card, 1.0f to card)
-)
 
 // ───────── فونت (v3.8: ایرانیان سنس — تک‌وزن Regular؛ فونت فقط با وزن
 // Normal معرفی می‌شود تا اندروید برای Bold/ExtraBold ضخیم‌سازی خودکار
@@ -296,6 +295,10 @@ fun AnikScreen() {
     val scope = rememberCoroutineScope()
     val samples = remember { loadSamples(ctx) }
 
+    // بیشتر/کمتر (v3.9): تنظیمات ثانویه (لینک، خروجی، سایه، اندازه، شفافیت)
+    // پشت دکمه «بیشتر» پنهان‌اند تا خانه همیشه خلوت بماند؛ بسته به‌صورت پیش‌فرض.
+    var showMore by rememberSaveable { mutableStateOf(false) }
+
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) scope.launch {
             val bmp = withContext(Dispatchers.IO) { runCatching { BitmapUtils.decode(ctx, uri) }.getOrNull() }
@@ -337,83 +340,59 @@ fun AnikScreen() {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     LogoBox()
                     Column {
-                        Text("آنیک", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = P.text)
-                        Text("استودیو ساخت عکس محصول", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = P.dim)
+                        Text("آنیک", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = P.text)
+                        Text("استودیو ساخت عکس محصول", fontSize = 11.sp, fontWeight = FontWeight.Medium, color = P.dim)
                     }
                 }
                 // تغییر تم (تیره/روشن) — انتخاب ذخیره می‌شود
                 Box(
-                    Modifier.size(40.dp).clip(CircleShape).background(P.cardSolid)
+                    Modifier.size(34.dp).clip(CircleShape).background(P.cardSolid)
                         .border(1.dp, P.cardBorder, CircleShape)
                         .clickable { vm.updateDarkTheme(!vm.darkTheme) },
                     contentAlignment = Alignment.Center
-                ) { Text(if (vm.darkTheme) "☀" else "🌙", fontSize = 17.sp) }
+                ) { Text(if (vm.darkTheme) "☀" else "🌙", fontSize = 15.sp) }
             }
             HorizontalDivider(color = P.headerBorder)
 
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(AnikUi.sectionGap)) {
 
-                // ───── هیرو «نور استودیو» (v3.8 — تیتر ۲۸sp + برق ملایم فیروزه‌ای
-                // پشت هیرو؛ نوار نور بلندتر؛ بقیه هیرو مثل v3.7) ─────
-                Box(Modifier.fillMaxWidth()) {
-                    // برق ملایم: گرادیان شعاعی اکسنت ۱۸٪ در مرکز که به شفاف می‌رسد
+                // ───── هیرو فشرده (v3.9 — تیتر ۲۲sp، بدون برق و نوار نور؛ نشان
+                // خنثی؛ همه متن یک‌رنگ — فیروزه‌ای فقط روی دکمه انتخاب عکس است) ─────
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Box(
-                        Modifier.fillMaxWidth().height(160.dp)
-                            .background(
-                                Brush.radialGradient(
-                                    listOf(P.accent.copy(alpha = 0.18f), Color.Transparent)
-                                )
-                            )
-                    )
-                    Row(
-                        Modifier.fillMaxWidth().padding(top = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        Modifier.clip(RoundedCornerShape(50)).background(P.selRow)
+                            .border(1.dp, P.cardBorder, RoundedCornerShape(50))
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
                     ) {
-                        Box(
-                            Modifier.width(4.dp).height(76.dp).clip(RoundedCornerShape(2.dp))
-                                .background(Brush.verticalGradient(listOf(P.accent, P.accent.copy(alpha = 0.15f))))
-                        )
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.weight(1f)) {
-                        Box(
-                            Modifier.clip(RoundedCornerShape(50)).background(P.accent.copy(alpha = 0.14f))
-                                .padding(horizontal = 10.dp, vertical = 4.dp)
-                        ) {
-                            Text(
-                                "استودیو هوش مصنوعی آفلاین", color = P.accentText,
-                                fontSize = 11.sp, fontWeight = FontWeight.Bold
-                            )
-                        }
                         Text(
-                            buildAnnotatedString {
-                                append("عکس محصول، ")
-                                withStyle(style = SpanStyle(color = P.accentText)) { append("حرفه‌ای") }
-                            },
-                            fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = P.text,
-                            letterSpacing = (-0.5).sp, maxLines = 1, overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            "پس‌زمینه را جدا کن؛ بدون اینترنت، بدون خروج عکس از گوشی",
-                            fontSize = 12.sp, fontWeight = FontWeight.Medium, color = P.dim
+                            "استودیو هوش مصنوعی آفلاین", color = P.dim,
+                            fontSize = 11.sp, fontWeight = FontWeight.Bold
                         )
                     }
-                    }
+                    Text(
+                        "عکس محصول، حرفه‌ای",
+                        fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = P.text,
+                        letterSpacing = (-0.5).sp, maxLines = 1, overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        "پس‌زمینه را جدا کن — بدون اینترنت، بدون خروج عکس از گوشی",
+                        fontSize = 11.sp, fontWeight = FontWeight.Medium, color = P.dim,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis
+                    )
                 }
 
-                // ───── ۱. انتخاب عکس ─────
+                // ───── ۱. انتخاب عکس (v3.9 — ردیف افقی ۷۶dp: دایره + متن‌ها + دکمه
+                // فراخوان فیروزه‌ای؛ فیروزه‌ای فقط همین‌جاست) ─────
                 Column {
                     val sb = vm.srcBitmap
                     Box(
-                        Modifier.fillMaxWidth().heightIn(min = 120.dp).clip(RoundedCornerShape(AnikUi.cardRadius))
+                        Modifier.fillMaxWidth().heightIn(min = 76.dp).clip(RoundedCornerShape(AnikUi.cardRadius))
+                            .background(P.card)
                             .then(
-                                if (sb != null) Modifier.background(P.accent.copy(alpha = 0.10f))
-                                else Modifier.background(Brush.verticalGradient(listOf(P.accent.copy(alpha = 0.12f), P.dropBg)))
+                                if (sb != null) Modifier.border(1.dp, P.inputBorder, RoundedCornerShape(AnikUi.cardRadius))
+                                else Modifier.dashedBorder(P.focusBorder, 2.dp, AnikUi.cardRadius)
                             )
-                            .then(
-                                if (sb != null) Modifier.border(2.dp, P.accent, RoundedCornerShape(AnikUi.cardRadius))
-                                else Modifier.dashedBorder(P.accent.copy(alpha = 0.55f), 2.dp, AnikUi.cardRadius)
-                            )
-                            .clickable { picker.launch("image/*") }.padding(AnikUi.cardPadding),
+                            .clickable { picker.launch("image/*") }.padding(horizontal = 14.dp, vertical = 6.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         if (sb != null) {
@@ -422,22 +401,23 @@ fun AnikScreen() {
                                     Modifier.size(64.dp).clip(RoundedCornerShape(AnikUi.chipRadius)).border(1.dp, P.dropBorder, RoundedCornerShape(AnikUi.chipRadius)).background(Color.White),
                                     contentScale = ContentScale.Crop)
                                 Column(Modifier.weight(1f)) {
-                                    Text("✅ عکس انتخاب شد", color = P.accentText, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                    Text("✅ عکس انتخاب شد", color = P.text, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                     Text(mixedText(vm.imageName.ifBlank { "تصویر محصول" }, Latin), color = P.text, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Text("برای تغییر عکس کلیک کنید", color = P.link, fontSize = 11.sp, fontWeight = FontWeight.Medium)
                                 }
                             }
                         } else {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Box(Modifier.size(52.dp).clip(CircleShape).background(P.accent.copy(alpha = 0.25f)), contentAlignment = Alignment.Center) { Text("⬆", color = P.accentText, fontSize = 22.sp) }
-                                Text("انتخاب عکس محصول", color = P.text, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
-                                Text("از گالری گوشی انتخاب کنید", color = P.dimmer, fontSize = 12.sp)
-                                // دکمه فراخوان (v3.8): باکس بیرونی خودش کلیک‌پذیر است؛ این فقط ظاهر دکمه است
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Box(Modifier.size(44.dp).clip(CircleShape).background(P.selRow), contentAlignment = Alignment.Center) { Text("⬆", color = P.text, fontSize = 22.sp) }
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text("انتخاب عکس محصول", color = P.text, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
+                                    Text("از گالری گوشی انتخاب کنید", color = P.dimmer, fontSize = 11.sp)
+                                }
+                                // دکمه فراخوان: باکس بیرونی خودش کلیک‌پذیر است؛ این فقط ظاهر دکمه است
                                 Box(
-                                    Modifier.clip(RoundedCornerShape(50)).background(P.accent)
-                                        .padding(horizontal = 20.dp, vertical = 8.dp),
+                                    Modifier.width(112.dp).height(32.dp).clip(RoundedCornerShape(50)).background(P.accent),
                                     contentAlignment = Alignment.Center
-                                ) { Text("انتخاب از گالری", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
+                                ) { Text("انتخاب از گالری", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
                             }
                         }
                     }
@@ -470,90 +450,109 @@ fun AnikScreen() {
                     }
                 }
 
-                // ───── ۲. لینک سایت ─────
-                Column {
-                    Text("لینک سایت (اختیاری - برای تشخیص خودکار رنگ و تم برند)", color = P.label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.height(6.dp))
-                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                        OutlinedTextField(
-                            value = vm.websiteUrl, onValueChange = { vm.websiteUrl = it },
-                            placeholder = { Text("https://rezonixshop.mynameusrnr.workers.dev/#shop", fontSize = 12.sp, fontFamily = FontFamily.Monospace, color = P.dimmer, maxLines = 1) },
-                            textStyle = TextStyle(fontSize = 12.sp, fontFamily = FontFamily.Monospace, color = P.text, textAlign = TextAlign.Left),
-                            singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(AnikUi.innerRadius),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedContainerColor = P.input, unfocusedContainerColor = P.input,
-                                focusedBorderColor = P.accent, unfocusedBorderColor = P.inputBorder
-                            )
-                        )
-                    }
-                    if (vm.websiteUrl.isNotBlank()) {
-                        Spacer(Modifier.height(6.dp))
-                        Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (vm.detecting) CircularProgressIndicator(Modifier.size(12.dp), strokeWidth = 2.dp, color = P.link)
-                            Text(vm.detectNote.ifBlank { "رنگ برند:" }, color = if (vm.detecting) P.link else P.label, fontSize = 11.sp, modifier = Modifier.weight(1f, false))
-                            if (!vm.detecting) Box(Modifier.size(14.dp).clip(CircleShape).background(hexColor(vm.brandColor)).border(1.dp, Color(0x33FFFFFF), CircleShape))
-                        }
-                        // تم سایت: سه نقش اصلی/فرعی/تاکید — همان ردیف چیپ‌ها، بدون بخش جدید
-                        vm.siteTheme?.let { th ->
-                            Spacer(Modifier.height(6.dp))
-                            Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                listOf("اصلی" to th.primary, "فرعی" to th.secondary, "تاکید" to th.accent).forEach { (label, sc) ->
-                                    Row(
-                                        Modifier.clip(RoundedCornerShape(6.dp)).background(P.page)
-                                            .border(1.dp, P.inputBorder, RoundedCornerShape(6.dp)).clickable { vm.setBrand(sc) }
-                                            .padding(horizontal = 8.dp, vertical = 3.dp),
-                                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        Box(Modifier.size(10.dp).clip(CircleShape).background(hexColor(sc)))
-                                        Text("$label $sc", fontSize = 10.sp, fontFamily = FontFamily.Monospace, color = P.label)
-                                    }
-                                }
+                // ───── موتور جداسازی (v3.9 — یک ردیف ۵ قرص کوچک + یک خط توضیح؛
+                // بدون کارت — قرص‌ها مستقیم روی صفحه‌اند) ─────
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    SectionTitle("موتور جداسازی")
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(
+                            "خودکار" to EnginePref.AUTO, "BiRefNet" to EnginePref.BIREFNET,
+                            "ORMBG" to EnginePref.ORMBG, "U2NetP" to EnginePref.U2NETP,
+                            "کلاسیک" to EnginePref.CLASSIC
+                        ).forEach { (label, pref) ->
+                            val sel = vm.enginePref == pref
+                            Box(
+                                Modifier.weight(1f).height(34.dp).clip(RoundedCornerShape(AnikUi.chipRadius))
+                                    .background(if (sel) P.selFill else P.card)
+                                    .border(1.dp, if (sel) P.selFill else P.cardBorder, RoundedCornerShape(AnikUi.chipRadius))
+                                    .clickable { vm.setEngine(pref) },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(mixedText(label, Latin), color = if (sel) P.onSel else P.segOff, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
+                        }
+                    }
+                    Text(
+                        mixedText(
+                            when (vm.enginePref) {
+                                EnginePref.AUTO -> "بهترین مدل نصب‌شده به‌طور خودکار انتخاب می‌شود."
+                                EnginePref.BIREFNET -> if (vm.birefnetInstalled) "BiRefNet فعال است؛ لبه‌ها با میانگین‌گیری آینه‌ای پایدارتر شده‌اند." else "BiRefNet نصب نیست؛ پایین همین صفحه دانلودش کن."
+                                EnginePref.ORMBG -> if (vm.ormbgInstalled) "ORMBG فعال است؛ بهترین کیفیت جداسازی." else "ORMBG نصب نیست؛ پایین همین صفحه دانلودش کن."
+                                EnginePref.U2NETP -> "مدل سبک داخل برنامه؛ همیشه آفلاین در دسترس است."
+                                EnginePref.CLASSIC -> "بدون هوش مصنوعی؛ فقط موتور کلاسیک."
+                            }, Latin
+                        ),
+                        color = P.dim, fontSize = 10.sp
+                    )
+                }
+
+                // ───── دکمه ساخت (v3.9 — وقتی فعال است پرکننده روشن با متن جوهر،
+                // نه گرادیان فیروزه‌ای؛ فیروزه‌ای فقط روی دکمه انتخاب عکس است) ─────
+                val canBuild = vm.srcBitmap != null && !vm.processing
+                Box(
+                    Modifier.fillMaxWidth().height(AnikUi.buttonHeight)
+                        .clip(RoundedCornerShape(AnikUi.buttonRadius))
+                        .background(if (canBuild) P.selFill else P.cardSolid)
+                        .clickable(enabled = canBuild, onClickLabel = "ساخت عکس محصول") { vm.build() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (vm.processing) {
+                            CircularProgressIndicator(Modifier.size(16.dp), color = P.onSel, strokeWidth = 2.dp)
+                            Text("در حال پردازش و ساخت سایه استودیویی...", color = P.onSel, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        } else {
+                            Text("✨ ساخت عکس محصول", color = if (canBuild) P.onSel else P.dimmer, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
                         }
                     }
                 }
 
-                // ───── ۳. نوع پس‌زمینه ─────
-                Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(AnikUi.cardRadius)).cardSheen(P.card, P.selRow)
-                        .border(1.dp, P.cardBorder, RoundedCornerShape(AnikUi.cardRadius)).padding(AnikUi.cardPadding),
-                    verticalArrangement = Arrangement.spacedBy(AnikUi.innerGap)
+                // ───── بیشتر / کمتر (v3.9 — تنظیمات ثانویه پشت این دکمه پنهان‌اند تا
+                // خانه همیشه خلوت بماند؛ بسته به‌صورت پیش‌فرض) ─────
+                Box(
+                    Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(AnikUi.buttonRadius))
+                        .background(P.card)
+                        .border(1.dp, P.cardBorder, RoundedCornerShape(AnikUi.buttonRadius))
+                        .clickable { showMore = !showMore },
+                    contentAlignment = Alignment.Center
                 ) {
-                    SectionTitle("نوع خروجی پس‌زمینه")
-                    ModeRow(vm.mode == BgMode.SIMPLE, "حالت ساده (سفید)", "پس‌زمینه سفید خالص استاندارد با سایه استودیویی", Color.White) { vm.mode = BgMode.SIMPLE }
-                    ModeRow(vm.mode == BgMode.BRAND, "حالت برند (هماهنگ با تم سایت)", "پس‌زمینه نوری استودیویی با کد رنگ دلخواه یا تم سایت", hexColor(vm.brandColor)) { vm.mode = BgMode.BRAND }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(if (showMore) "کمتر" else "بیشتر", color = P.label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Text(if (showMore) "⌃" else "⌄", color = P.dim, fontSize = 13.sp)
+                    }
+                }
 
-                    if (vm.mode == BgMode.BRAND) {
-                        HorizontalDivider(color = P.inputBorder.copy(alpha = 0.6f), modifier = Modifier.padding(top = 4.dp))
-                        Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(mixedText("کد رنگ دلخواه (HEX):", Latin), color = P.label, fontSize = 11.sp, fontWeight = FontWeight.Medium)
-                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                                OutlinedTextField(
-                                    value = vm.hexText,
-                                    onValueChange = {
-                                        if (it.length <= 7) {
-                                            vm.hexText = it.uppercase()
-                                            if (Regex("^#?[0-9A-Fa-f]{6}$").matches(it.trim()))
-                                                vm.brandColor = it.trim().uppercase().let { v -> if (v.startsWith("#")) v else "#$v" }
-                                        }
-                                    },
-                                    singleLine = true, modifier = Modifier.width(118.dp),
-                                    textStyle = TextStyle(fontSize = 12.sp, fontFamily = FontFamily.Monospace, color = P.text, textAlign = TextAlign.Center),
-                                    shape = RoundedCornerShape(AnikUi.controlRadius),
-                                    colors = OutlinedTextFieldDefaults.colors(
-                                        focusedContainerColor = P.page,
-                                        unfocusedContainerColor = P.page,
-                                        focusedBorderColor = P.accent, unfocusedBorderColor = P.inputBorder
-                                    )
+                // ───── تنظیمات ثانویه (v3.9 — فقط وقتی «بیشتر» باز است؛ حالت باز
+                // ممکن است اسکرول بخورد، چون روی تقاضاست) ─────
+                if (showMore) {
+                    // لینک سایت (اختیاری — برای تشخیص خودکار رنگ و تم برند)
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(AnikUi.cardRadius))
+                            .background(P.card)
+                            .border(1.dp, P.cardBorder, RoundedCornerShape(AnikUi.cardRadius)).padding(AnikUi.cardPadding),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text("لینک سایت (اختیاری - برای تشخیص خودکار رنگ و تم برند)", color = P.label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                            OutlinedTextField(
+                                value = vm.websiteUrl, onValueChange = { vm.websiteUrl = it },
+                                placeholder = { Text("https://rezonixshop.mynameusrnr.workers.dev/#shop", fontSize = 12.sp, fontFamily = FontFamily.Monospace, color = P.dimmer, maxLines = 1) },
+                                textStyle = TextStyle(fontSize = 12.sp, fontFamily = FontFamily.Monospace, color = P.text, textAlign = TextAlign.Left),
+                                singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(AnikUi.innerRadius),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedContainerColor = P.input, unfocusedContainerColor = P.input,
+                                    focusedBorderColor = P.focusBorder, unfocusedBorderColor = P.inputBorder
                                 )
-                            }
+                            )
                         }
-                        Box(Modifier.padding(horizontal = 6.dp)) { SwatchRow(EXTENDED_PALETTE, vm.brandColor, 24) { vm.setBrand(it) } }
-                        if (vm.siteColors.isNotEmpty()) {
-                            Column(Modifier.padding(horizontal = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text("رنگ‌های استخراج‌شده از سایت شما:", color = P.dim, fontSize = 10.sp)
-                                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    vm.siteColors.forEach { sc ->
+                        if (vm.websiteUrl.isNotBlank()) {
+                            Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (vm.detecting) CircularProgressIndicator(Modifier.size(12.dp), strokeWidth = 2.dp, color = P.link)
+                                Text(vm.detectNote.ifBlank { "رنگ برند:" }, color = if (vm.detecting) P.link else P.label, fontSize = 11.sp, modifier = Modifier.weight(1f, false))
+                                if (!vm.detecting) Box(Modifier.size(14.dp).clip(CircleShape).background(hexColor(vm.brandColor)).border(1.dp, Color(0x33FFFFFF), CircleShape))
+                            }
+                            vm.siteTheme?.let { th ->
+                                Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    listOf("اصلی" to th.primary, "فرعی" to th.secondary, "تاکید" to th.accent).forEach { (label, sc) ->
                                         Row(
                                             Modifier.clip(RoundedCornerShape(6.dp)).background(P.page)
                                                 .border(1.dp, P.inputBorder, RoundedCornerShape(6.dp)).clickable { vm.setBrand(sc) }
@@ -561,180 +560,161 @@ fun AnikScreen() {
                                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)
                                         ) {
                                             Box(Modifier.size(10.dp).clip(CircleShape).background(hexColor(sc)))
-                                            Text(sc, fontSize = 10.sp, fontFamily = FontFamily.Monospace, color = P.label)
+                                            Text("$label $sc", fontSize = 10.sp, fontFamily = FontFamily.Monospace, color = P.label)
                                         }
                                     }
                                 }
                             }
                         }
                     }
-                }
 
-                // ───── ۴. استایل سایه ─────
-                Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(AnikUi.cardRadius)).cardSheen(P.card, P.selRow)
-                        .border(1.dp, P.cardBorder, RoundedCornerShape(AnikUi.cardRadius)).padding(AnikUi.cardPadding)
-                ) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 2.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        SectionTitle("استایل سایه استودیویی")
-                        Text(
-                            when (vm.shadow) {
-                                ShadowStyle.CONTACT -> "چسبیده به سطح زمین"
-                                ShadowStyle.FLOATING -> "شناور با فاصله از سطح"
-                                ShadowStyle.REFLECTION -> "انعکاس شیشه‌ای زیر کالا"
-                            }, color = P.success, fontSize = 10.sp, fontWeight = FontWeight.Medium
-                        )
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(AnikUi.innerRadius)).background(P.segBg)
-                            .border(1.dp, P.cardBorder, RoundedCornerShape(AnikUi.innerRadius)).padding(4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    // حالت خروجی + سایه استودیویی — یک کارت فشرده، دو ردیف قطعه‌ای
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(AnikUi.cardRadius))
+                            .background(P.card)
+                            .border(1.dp, P.cardBorder, RoundedCornerShape(AnikUi.cardRadius)).padding(AnikUi.cardPadding),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        SegButton("تماسی طبیعی", vm.shadow == ShadowStyle.CONTACT, Modifier.weight(1f)) { vm.shadow = ShadowStyle.CONTACT }
-                        SegButton("معلق سه‌بعدی", vm.shadow == ShadowStyle.FLOATING, Modifier.weight(1f)) { vm.shadow = ShadowStyle.FLOATING }
-                        SegButton("انعکاس آینه‌ای", vm.shadow == ShadowStyle.REFLECTION, Modifier.weight(1f)) { vm.shadow = ShadowStyle.REFLECTION }
+                        SegRow(
+                            label = "خروجی",
+                            options = listOf("ساده", "برند"),
+                            selectedIdx = if (vm.mode == BgMode.SIMPLE) 0 else 1,
+                            fontSize = 12.sp
+                        ) { idx -> vm.mode = if (idx == 0) BgMode.SIMPLE else BgMode.BRAND }
+                        SegRow(
+                            label = "سایه",
+                            options = listOf("تماسی", "معلق", "آینه‌ای"),
+                            selectedIdx = when (vm.shadow) {
+                                ShadowStyle.CONTACT -> 0
+                                ShadowStyle.FLOATING -> 1
+                                ShadowStyle.REFLECTION -> 2
+                            },
+                            fontSize = 12.sp
+                        ) { idx ->
+                            vm.shadow = when (idx) {
+                                0 -> ShadowStyle.CONTACT
+                                1 -> ShadowStyle.FLOATING
+                                else -> ShadowStyle.REFLECTION
+                            }
+                        }
+                        if (vm.mode == BgMode.BRAND) {
+                            HorizontalDivider(color = P.inputBorder.copy(alpha = 0.6f), modifier = Modifier.padding(top = 4.dp))
+                            Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(mixedText("کد رنگ دلخواه (HEX):", Latin), color = P.label, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                    OutlinedTextField(
+                                        value = vm.hexText,
+                                        onValueChange = {
+                                            if (it.length <= 7) {
+                                                vm.hexText = it.uppercase()
+                                                if (Regex("^#?[0-9A-Fa-f]{6}$").matches(it.trim()))
+                                                    vm.brandColor = it.trim().uppercase().let { v -> if (v.startsWith("#")) v else "#$v" }
+                                            }
+                                        },
+                                        singleLine = true, modifier = Modifier.width(118.dp),
+                                        textStyle = TextStyle(fontSize = 12.sp, fontFamily = FontFamily.Monospace, color = P.text, textAlign = TextAlign.Center),
+                                        shape = RoundedCornerShape(AnikUi.controlRadius),
+                                        colors = OutlinedTextFieldDefaults.colors(
+                                            focusedContainerColor = P.page,
+                                            unfocusedContainerColor = P.page,
+                                            focusedBorderColor = P.focusBorder, unfocusedBorderColor = P.inputBorder
+                                        )
+                                    )
+                                }
+                            }
+                            Box(Modifier.padding(horizontal = 6.dp)) { SwatchRow(EXTENDED_PALETTE, vm.brandColor, 24) { vm.setBrand(it) } }
+                            if (vm.siteColors.isNotEmpty()) {
+                                Column(Modifier.padding(horizontal = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text("رنگ‌های استخراج‌شده از سایت شما:", color = P.dim, fontSize = 10.sp)
+                                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        vm.siteColors.forEach { sc ->
+                                            Row(
+                                                Modifier.clip(RoundedCornerShape(6.dp)).background(P.page)
+                                                    .border(1.dp, P.inputBorder, RoundedCornerShape(6.dp)).clickable { vm.setBrand(sc) }
+                                                    .padding(horizontal = 8.dp, vertical = 3.dp),
+                                                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
+                                                Box(Modifier.size(10.dp).clip(CircleShape).background(hexColor(sc)))
+                                                Text(sc, fontSize = 10.sp, fontFamily = FontFamily.Monospace, color = P.label)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // اندازه خروجی + پس‌زمینه شفاف
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(AnikUi.cardRadius))
+                            .background(P.card)
+                            .border(1.dp, P.cardBorder, RoundedCornerShape(AnikUi.cardRadius)).padding(AnikUi.cardPadding),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        SectionTitle("اندازه خروجی")
+                        SegRow(
+                            label = null,
+                            options = SIZE_LABELS,
+                            selectedIdx = vm.sizePreset,
+                            fontSize = 10.sp
+                        ) { idx -> vm.sizePreset = idx }
+                        HorizontalDivider(color = P.inputBorder.copy(alpha = 0.6f))
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text(mixedText("پس‌زمینه شفاف (PNG)", Latin), color = P.label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Switch(
+                                checked = vm.transparent, onCheckedChange = { vm.transparent = it },
+                                colors = SwitchDefaults.colors(checkedThumbColor = P.onSel, checkedTrackColor = P.selFill, uncheckedThumbColor = P.dim, uncheckedTrackColor = P.inputBorder)
+                            )
+                        }
                     }
                 }
 
-                // ───── انتخاب موتور هوش مصنوعی (v3.7 — کنسول موتور: ردیف‌های جداگانه
-                // با نشان کیفیت؛ به‌جای ۵ چیپ فشرده در یک ردیف) ─────
-                Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(AnikUi.cardRadius)).cardSheen(P.card, P.selRow)
-                        .border(1.dp, P.cardBorder, RoundedCornerShape(AnikUi.cardRadius)).padding(AnikUi.cardPadding),
-                    verticalArrangement = Arrangement.spacedBy(AnikUi.innerGap)
-                ) {
-                    SectionTitle("موتور جداسازی")
-                    EngineRow("خودکار", "هوشمند", "انتخاب خودکار بهترین مدل نصب‌شده", vm.enginePref == EnginePref.AUTO) { vm.setEngine(EnginePref.AUTO) }
-                    EngineRow("Silueta", "پیش‌فرض", "کیفیت بالا · دانلود ۴۳ مگابایت", vm.enginePref == EnginePref.SILUETA) { vm.setEngine(EnginePref.SILUETA) }
-                    EngineRow("ORMBG", "اولترا", "بهترین کیفیت · دانلود ۱۷۶ مگابایت", vm.enginePref == EnginePref.ORMBG) { vm.setEngine(EnginePref.ORMBG) }
-                    EngineRow("U2NetP", "سبک", "داخل برنامه · همیشه آفلاین", vm.enginePref == EnginePref.U2NETP) { vm.setEngine(EnginePref.U2NETP) }
-                    EngineRow("کلاسیک", "بدون AI", "فقط موتور کلاسیک", vm.enginePref == EnginePref.CLASSIC) { vm.setEngine(EnginePref.CLASSIC) }
-                    Text(
-                        mixedText(
-                            when (vm.enginePref) {
-                                EnginePref.AUTO -> "بهترین مدل نصب‌شده به‌طور خودکار انتخاب می‌شود."
-                                EnginePref.SILUETA -> if (vm.siluetaInstalled) "Silueta فعال است؛ لبه‌ها با میانگین‌گیری آینه‌ای پایدارتر شده‌اند." else "Silueta نصب نیست؛ پایین همین صفحه دانلودش کن."
-                                EnginePref.ORMBG -> if (vm.ormbgInstalled) "ORMBG فعال است؛ بهترین کیفیت جداسازی." else "ORMBG نصب نیست؛ پایین همین صفحه دانلودش کن."
-                                EnginePref.U2NETP -> "مدل سبک داخل برنامه؛ همیشه آفلاین در دسترس است."
-                                EnginePref.CLASSIC -> "بدون هوش مصنوعی؛ فقط موتور کلاسیک."
-                            }, Latin
-                        ),
-                        color = P.dim, fontSize = 10.sp, modifier = Modifier.padding(horizontal = 4.dp)
-                    )
-                }
-
-                // ───── مدل هوش مصنوعی (v3.8 — گرید دو ستونه: دو کارت کنار هم، نه ردیف‌های روی هم) ─────
-                Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(AnikUi.cardRadius)).cardSheen(P.card, P.selRow)
-                        .border(1.dp, P.cardBorder, RoundedCornerShape(AnikUi.cardRadius)).padding(AnikUi.cardPadding),
-                    verticalArrangement = Arrangement.spacedBy(AnikUi.innerGap)
-                ) {
-                    SectionTitle("مدل هوش مصنوعی")
-                    Row(
-                        Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        ModelCard(
-                            name = "Silueta", tag = "پیش‌فرض",
-                            desc = if (vm.siluetaInstalled) "فعال است · آفلاین" else "کیفیت نزدیک U2-Net کامل",
-                            descColor = if (vm.siluetaInstalled) P.success else P.dim,
-                            sizeText = "دانلود ۴۳ مگابایت",
-                            installed = vm.siluetaInstalled, busy = vm.siluetaBusy, progress = vm.siluetaProgress,
-                            onAction = { if (vm.siluetaInstalled) vm.removeSilueta() else vm.downloadSilueta() },
-                            onCancel = { vm.cancelSiluetaDownload() },
-                            modifier = Modifier.weight(1f).fillMaxHeight()
+                // ───── دانلود مدل‌ها (v3.9 — گرید دو ستونه حذف شد؛ دو قرص کوچک
+                // کنار هم در پایین صفحه؛ نصب/دانلود/لغو/حذف همان منطق قبلی است) ─────
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("دانلود مدل‌ها", color = P.label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        DownloadPill(
+                            name = "BiRefNet-Lite", sizeText = "۱۶۳ مگ",
+                            installed = vm.birefnetInstalled, busy = vm.birefnetBusy, progress = vm.birefnetProgress,
+                            onAction = { if (vm.birefnetInstalled) vm.removeBirefnet() else vm.downloadBirefnet() },
+                            onCancel = { vm.cancelBirefnetDownload() },
+                            modifier = Modifier.weight(1f)
                         )
-                        ModelCard(
-                            name = "ORMBG", tag = "اولترا",
-                            desc = if (vm.ormbgInstalled) "فعال است · آفلاین" else "بهترین کیفیت ممکن",
-                            descColor = if (vm.ormbgInstalled) P.success else P.dim,
-                            sizeText = "دانلود ۱۷۶ مگابایت",
+                        DownloadPill(
+                            name = "ORMBG", sizeText = "۱۷۶ مگ",
                             installed = vm.ormbgInstalled, busy = vm.ormbgBusy, progress = vm.ormbgProgress,
                             onAction = { if (vm.ormbgInstalled) vm.removeOrmbg() else vm.downloadOrmbg() },
                             onCancel = { vm.cancelOrmbgDownload() },
-                            modifier = Modifier.weight(1f).fillMaxHeight()
+                            modifier = Modifier.weight(1f)
                         )
                     }
                     Text(
-                        "بدون دانلود، مدل سبک داخل برنامه استفاده می‌شود. دانلود از گیت‌هاب است؛ بعد از آن همه‌چیز آفلاین کار می‌کند.",
+                        "بدون دانلود، مدل سبک داخل برنامه استفاده می‌شود.",
                         color = P.dim, fontSize = 10.sp
                     )
-                }
-
-                // ───── ۵. اندازه خروجی و شفافیت ─────
-                Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(AnikUi.cardRadius)).cardSheen(P.card, P.selRow)
-                        .border(1.dp, P.cardBorder, RoundedCornerShape(AnikUi.cardRadius)).padding(AnikUi.cardPadding),
-                    verticalArrangement = Arrangement.spacedBy(AnikUi.innerGap)
-                ) {
-                    SectionTitle("اندازه خروجی")
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        SIZE_LABELS.forEachIndexed { idx, label ->
-                            Box(
-                                Modifier.weight(1f).clip(RoundedCornerShape(AnikUi.chipRadius))
-                                    .background(if (vm.sizePreset == idx) P.accent else P.segBg)
-                                    .border(1.dp, if (vm.sizePreset == idx) P.accent else P.inputBorder, RoundedCornerShape(AnikUi.chipRadius))
-                                    .clickable { vm.sizePreset = idx }.padding(vertical = 10.dp, horizontal = 4.dp),
-                                contentAlignment = Alignment.Center
-                            ) { Text(mixedText(label, Latin), color = if (vm.sizePreset == idx) Color.White else P.segOff, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                        }
-                    }
-                    HorizontalDivider(color = P.inputBorder.copy(alpha = 0.6f))
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Column {
-                            Text(mixedText("پس‌زمینه شفاف (PNG)", Latin), color = P.label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                            Text("بدون پس‌زمینه؛ برای چیدن روی هر طرحی", color = P.dim, fontSize = 10.sp)
-                        }
-                        Switch(
-                            checked = vm.transparent, onCheckedChange = { vm.transparent = it },
-                            colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = P.accent, uncheckedThumbColor = P.dim, uncheckedTrackColor = P.inputBorder)
-                        )
-                    }
-                }
-
-                // ───── ۶. دکمه ساخت (v3.7 — گرادیان فیروزه‌ای امضای آنیک) ─────
-                val canBuild = vm.srcBitmap != null && !vm.processing
-                Box(
-                    Modifier.fillMaxWidth().height(AnikUi.buttonHeight)
-                        .clip(RoundedCornerShape(AnikUi.buttonRadius))
-                        .then(
-                            if (canBuild) Modifier.background(Brush.horizontalGradient(listOf(P.accent, P.accentDark)))
-                            else Modifier.background(P.cardSolid)
-                        )
-                        .clickable(enabled = canBuild, onClickLabel = "ساخت عکس محصول") { vm.build() },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (vm.processing) {
-                            CircularProgressIndicator(Modifier.size(16.dp), color = Color.White, strokeWidth = 2.dp)
-                            Text("در حال پردازش و ساخت سایه استودیویی...", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                        } else {
-                            Text("✨ ساخت عکس محصول", color = if (canBuild) Color.White else P.dimmer, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
-                        }
-                    }
                 }
 
                 // ───── ۷. نتیجه ─────
                 vm.result?.let { res ->
                     val (pw, ph) = SIZE_PRESETS[vm.sizePreset]
                     Column(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(AnikUi.cardRadius)).cardSheen(P.resultBg, P.selRow)
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(AnikUi.cardRadius)).background(P.resultBg)
                             .border(1.dp, P.cardBorder, RoundedCornerShape(AnikUi.cardRadius)).padding(AnikUi.cardPadding)
                     ) {
                         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Text(mixedText("🖼 خروجی آماده ($pw × $ph px)", Latin), color = P.text, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Box(
-                                    Modifier.clip(RoundedCornerShape(AnikUi.chipRadius)).background(if (vm.compare) P.accent else P.cardSolid)
+                                    Modifier.clip(RoundedCornerShape(AnikUi.chipRadius)).background(if (vm.compare) P.selFill else P.cardSolid)
                                         .border(1.dp, P.inputBorder, RoundedCornerShape(AnikUi.chipRadius))
                                         .clickable { vm.compare = !vm.compare; if (vm.compare) vm.refineMode = false }.padding(horizontal = 10.dp, vertical = 5.dp)
-                                ) { Text("👁 مقایسه", fontSize = 11.sp, color = if (vm.compare) Color.White else P.label) }
+                                ) { Text("👁 مقایسه", fontSize = 11.sp, color = if (vm.compare) P.onSel else P.label) }
                                 Box(
-                                    Modifier.clip(RoundedCornerShape(AnikUi.chipRadius)).background(if (vm.refineMode) P.accent else P.cardSolid)
+                                    Modifier.clip(RoundedCornerShape(AnikUi.chipRadius)).background(if (vm.refineMode) P.selFill else P.cardSolid)
                                         .border(1.dp, P.inputBorder, RoundedCornerShape(AnikUi.chipRadius))
                                         .clickable { vm.refineMode = !vm.refineMode; if (vm.refineMode) vm.compare = false }.padding(horizontal = 10.dp, vertical = 5.dp)
-                                ) { Text("✏️ اصلاح", fontSize = 11.sp, color = if (vm.refineMode) Color.White else P.label) }
+                                ) { Text("✏️ اصلاح", fontSize = 11.sp, color = if (vm.refineMode) P.onSel else P.label) }
                             }
                         }
                         if (vm.refineMode) {
@@ -816,16 +796,16 @@ fun AnikScreen() {
                                         .onFailure { vm.toast("ذخیره عکس ناموفق بود") }
                                 },
                                 modifier = Modifier.weight(1f).height(AnikUi.smallButtonHeight), shape = RoundedCornerShape(AnikUi.controlRadius),
-                                colors = ButtonDefaults.buttonColors(containerColor = P.accent, contentColor = Color.White)
+                                colors = ButtonDefaults.buttonColors(containerColor = P.selFill, contentColor = P.onSel)
                             ) { Text("💾 دانلود", fontWeight = FontWeight.Bold, fontSize = 13.sp) }
                             OutlinedButton(
                                 onClick = { vm.getLink() }, enabled = !vm.linkBusy,
                                 modifier = Modifier.weight(1f).height(AnikUi.smallButtonHeight), shape = RoundedCornerShape(AnikUi.controlRadius),
                                 border = androidx.compose.foundation.BorderStroke(1.dp, P.inputBorder),
-                                colors = ButtonDefaults.outlinedButtonColors(containerColor = P.cardSolid, contentColor = P.success)
+                                colors = ButtonDefaults.outlinedButtonColors(containerColor = P.cardSolid, contentColor = P.label)
                             ) {
                                 if (vm.linkBusy) {
-                                    CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp, color = P.success)
+                                    CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp, color = P.text)
                                     Spacer(Modifier.width(6.dp)); Text("در حال آپلود...", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                 } else Text("🔗 دریافت لینک", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                             }
@@ -866,7 +846,7 @@ fun AnikScreen() {
 
                 // ───── ۸. پردازش دسته‌ای ─────
                 Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(AnikUi.cardRadius)).cardSheen(P.card, P.selRow)
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(AnikUi.cardRadius)).background(P.card)
                         .border(1.dp, P.cardBorder, RoundedCornerShape(AnikUi.cardRadius)).padding(AnikUi.cardPadding),
                     verticalArrangement = Arrangement.spacedBy(AnikUi.innerGap)
                 ) {
@@ -886,7 +866,7 @@ fun AnikScreen() {
                             Button(
                                 onClick = { batchPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, enabled = !vm.batchBusy,
                                 shape = RoundedCornerShape(AnikUi.chipRadius), modifier = Modifier.height(40.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = P.accent, contentColor = Color.White)
+                                colors = ButtonDefaults.buttonColors(containerColor = P.selFill, contentColor = P.onSel)
                             ) { Text(if (vm.batchBusy) "در حال پردازش..." else "انتخاب چند عکس", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
                         }
                     }
@@ -969,45 +949,110 @@ fun AnikScreen() {
 @Composable
 private fun LogoBox() {
     val P = LocalPal.current
-    // لنز استودیو (v3.7 — امضای آنیک): حلقه دوتایی فیروزه‌ای به‌جای مربع طلایی v3.6
+    // لوگو (v3.9 — هماهنگ با بقیه طراحی): حلقه بیرونی سفیدِ مات، حلقه درونی
+    // خاکستری، یک نقطه کوچک فیروزه‌ای در مرکز (فیروزه‌ای فقط همین‌جا و روی
+    // دکمه انتخاب عکس است). آیکون دیافراگم قرمزِ قدیمی حذف شد.
     Box(
-        Modifier.size(44.dp).clip(CircleShape).background(P.cardSolid)
-            .border(1.5.dp, P.accent, CircleShape),
+        Modifier.size(32.dp).clip(CircleShape).background(P.cardSolid)
+            .border(1.5.dp, P.selFill, CircleShape),
         contentAlignment = Alignment.Center
     ) {
         Box(
-            Modifier.size(32.dp).clip(CircleShape).border(1.dp, P.cardBorder, CircleShape),
+            Modifier.size(24.dp).clip(CircleShape).border(1.dp, P.logoInner, CircleShape),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                painter = painterResource(id = R.drawable.ic_launcher_foreground),
-                contentDescription = null,
-                tint = Color.Unspecified,
-                modifier = Modifier.size(24.dp)
-            )
+            Box(Modifier.size(8.dp).clip(CircleShape).background(P.accent))
         }
     }
 }
 
+// ردیف قطعه‌ای (v3.9 — یک نوار خنثی با گزینه‌ها؛ گزینه انتخاب‌شده پرکننده
+// روشن با متن جوهر است. برچسب داخلی («خروجی»/«سایه») با فاصله از لبه کارت
+// قرار می‌گیرد تا بریده نشود — در رندر پیش‌نمایش اول برچسب‌ها تنگ بودند).
+// برای اندازه خروجی هم همین ردیف با label=null استفاده می‌شود.
 @Composable
-private fun ModeRow(selected: Boolean, title: String, sub: String, dot: Color, onClick: () -> Unit) {
+private fun SegRow(
+    label: String?,
+    options: List<String>,
+    selectedIdx: Int,
+    fontSize: TextUnit,
+    onSelect: (Int) -> Unit
+) {
     val P = LocalPal.current
+    val Latin = LocalLatin.current
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(AnikUi.innerRadius))
-            .background(if (selected) P.selRow else Color.Transparent)
-            .border(1.dp, if (selected) P.accent else Color.Transparent, RoundedCornerShape(AnikUi.innerRadius))
-            .clickable(onClick = onClick).padding(14.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
+        Modifier.fillMaxWidth().height(34.dp).clip(RoundedCornerShape(AnikUi.chipRadius))
+            .background(P.segBg)
+            .border(1.dp, P.cardBorder, RoundedCornerShape(AnikUi.chipRadius)).padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        RadioButton(
-            selected = selected, onClick = onClick, modifier = Modifier.size(20.dp),
-            colors = RadioButtonDefaults.colors(selectedColor = P.accent, unselectedColor = P.dim)
-        )
-        Column(Modifier.weight(1f)) {
-            Text(title, color = if (selected) P.text else P.label, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-            Text(sub, color = P.dim, fontSize = 11.sp)
+        if (label != null) {
+            Text(
+                label, color = P.dim, fontSize = 11.sp, fontWeight = FontWeight.Medium,
+                modifier = Modifier.width(48.dp).padding(start = 8.dp),
+                maxLines = 1
+            )
         }
-        Box(Modifier.size(20.dp).clip(CircleShape).background(dot).border(1.dp, Color(0x4D94A3B8), CircleShape))
+        options.forEachIndexed { idx, opt ->
+            val sel = idx == selectedIdx
+            Box(
+                Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(8.dp))
+                    .background(if (sel) P.selFill else Color.Transparent)
+                    .clickable { onSelect(idx) },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    mixedText(opt, Latin),
+                    color = if (sel) P.onSel else P.segOff,
+                    fontSize = fontSize, fontWeight = FontWeight.SemiBold,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+// قرص دانلود مدل (v3.9 — جایگزین ModelCard: قرص کوچک ۳۸dp؛ نام + وضعیت +
+// آیکن دانلود/نصب/لغو؛ نصب/دانلود/لغو/حذف همان منطق قبلی است)
+@Composable
+private fun DownloadPill(
+    name: String, sizeText: String,
+    installed: Boolean, busy: Boolean, progress: Float,
+    onAction: () -> Unit, onCancel: () -> Unit, modifier: Modifier = Modifier
+) {
+    val P = LocalPal.current
+    val Latin = LocalLatin.current
+    Box(
+        modifier.height(38.dp).clip(RoundedCornerShape(AnikUi.chipRadius))
+            .background(P.card)
+            .border(1.dp, P.cardBorder, RoundedCornerShape(AnikUi.chipRadius))
+            .clickable(enabled = !busy) { onAction() },
+        contentAlignment = Alignment.Center
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Text(mixedText(name, Latin), color = P.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    if (busy) "${(progress * 100).toInt().toFaDigits()}٪"
+                    else if (installed) "نصب شده" else sizeText,
+                    color = if (installed && !busy) P.success else P.dim,
+                    fontSize = 11.sp, maxLines = 1
+                )
+            }
+            if (busy) {
+                Text("✕", color = P.danger, fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clickable { onCancel() })
+            } else if (installed) {
+                Text("✓", color = P.success, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            } else {
+                Text("↓", color = P.dim, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            }
+        }
     }
 }
 
@@ -1023,77 +1068,6 @@ private fun SwatchRow(colors: List<String>, selected: String, size: Int, onPick:
                     .clickable { onPick(c) }
             )
         }
-    }
-}
-
-// کارت مدل (v3.8 — جایگزین ModelRow: دو کارت کنار هم در گرید؛ منطق
-// نصب/دانلود/لغو/پیشرفت دقیقاً همان ModelRow است، فقط چیدمان عوض شده.
-// رنگ پس‌زمینه P.resultBg است (در تم تیره #0C1815؛ در تم روشن سفید).
-@Composable
-private fun ModelCard(
-    name: String, tag: String, desc: String, descColor: Color, sizeText: String,
-    installed: Boolean, busy: Boolean, progress: Float,
-    onAction: () -> Unit, onCancel: () -> Unit, modifier: Modifier = Modifier
-) {
-    val P = LocalPal.current
-    val Latin = LocalLatin.current
-    Column(
-        modifier.heightIn(min = 164.dp)
-            .clip(RoundedCornerShape(AnikUi.innerRadius))
-            .background(P.resultBg)
-            .border(1.dp, P.inputBorder, RoundedCornerShape(AnikUi.innerRadius))
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(mixedText(name, Latin), color = P.text, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
-            Box(
-                Modifier.clip(RoundedCornerShape(50)).background(P.accent.copy(alpha = 0.14f))
-                    .padding(horizontal = 8.dp, vertical = 3.dp)
-            ) { Text(tag, color = P.accentText, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
-        }
-        Text(mixedText(desc, Latin), color = descColor, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        Text(sizeText, color = P.accentText, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-        Spacer(Modifier.weight(1f))
-        Box(
-            Modifier.fillMaxWidth().height(36.dp).clip(RoundedCornerShape(10.dp))
-                .background(if (installed) P.selRow else P.accent)
-                .clickable(enabled = !busy) { onAction() },
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                if (busy) "${(progress * 100).toInt().toFaDigits()}٪" else if (installed) "حذف" else "دانلود",
-                color = if (installed) P.label else Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold
-            )
-        }
-        if (busy) {
-            LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth(), color = P.accent)
-            Text(
-                "لغو دانلود", color = P.danger, fontSize = 11.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.clickable { onCancel() }
-            )
-        }
-    }
-}
-
-// ردیف کنسول موتور (v3.7): نقطه وضعیت + نام + توضیح + نشان کیفیت
-@Composable
-private fun EngineRow(name: String, tag: String, desc: String, selected: Boolean, onClick: () -> Unit) {
-    val P = LocalPal.current
-    val Latin = LocalLatin.current
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(AnikUi.innerRadius))
-            .background(if (selected) P.selRow else Color.Transparent)
-            .border(1.dp, if (selected) P.accent else P.inputBorder, RoundedCornerShape(AnikUi.innerRadius))
-            .clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 11.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Box(Modifier.size(10.dp).clip(CircleShape).background(if (selected) P.accent else P.dim))
-        Column(Modifier.weight(1f)) {
-            Text(mixedText(name, Latin), color = P.text, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(desc, color = P.dim, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        Text(mixedText(tag, Latin), color = if (selected) P.accentText else P.dimmer, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
 
@@ -1144,7 +1118,7 @@ private fun CompareOverlay(
                     Box(
                         Modifier.size(28.dp).clip(CircleShape)
                             .background(Color.White.copy(alpha = 0.95f))
-                            .border(2.dp, LocalPal.current.accent, CircleShape),
+                            .border(2.dp, Color(0xFF0F172A), CircleShape),
                         contentAlignment = Alignment.Center
                     ) { Text("↔", color = Color(0xFF0F172A), fontSize = 14.sp, fontWeight = FontWeight.Bold) }
                 }
@@ -1170,26 +1144,12 @@ private fun CompareOverlay(
     }
 }
 
-// عنوان بخش (v3.7): مربع فیروزه‌ایِ امضای آنیک کنار تیتر — یکدست در همه کارت‌ها
+// عنوان بخش (v3.9): متن ساده، بدون مربع فیروزه‌ای — مثل پیش‌نمایش تاییدشده
 @Composable
 private fun SectionTitle(text: String) {
     val P = LocalPal.current
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    Text(
+        text, color = P.text, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold,
         modifier = Modifier.padding(horizontal = 4.dp)
-    ) {
-        Box(Modifier.size(8.dp).clip(RoundedCornerShape(2.dp)).background(P.accent))
-        Text(text, color = P.text, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
-    }
-}
-
-@Composable
-private fun SegButton(text: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val P = LocalPal.current
-    Box(
-        modifier.clip(RoundedCornerShape(AnikUi.chipRadius)).background(if (selected) P.accent else Color.Transparent)
-            .clickable(onClick = onClick).padding(vertical = 10.dp, horizontal = 4.dp),
-        contentAlignment = Alignment.Center
-    ) { Text(text, color = if (selected) Color.White else P.segOff, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+    )
 }

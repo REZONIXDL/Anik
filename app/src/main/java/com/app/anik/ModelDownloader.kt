@@ -11,7 +11,7 @@ import java.security.MessageDigest
  * دانلود قابل‌ادامه (resume) با تایید SHA-256 — برای مدل‌های هوش مصنوعی.
  *
  * چرا این فایل جدا است:
- *  - هر دو مدل دانلودی (Silueta و ORMBG) همین منطق را می‌خواهند؛ تکرار کد در
+ *  - هر دو مدل دانلودی (BiRefNet-Lite و ORMBG) همین منطق را می‌خواهند؛ تکرار کد در
  *    هر سگمنتر یعنی دو جای مختلف برای باگ.
  *  - ادامه دانلود: اگر اینترنت وسط ۱۷۶ مگابایت قطع شود، دفعه بعد از همان‌جا
  *    ادامه می‌دهد (هدر Range)؛ فایل نیمه‌کاره (.part) نگه داشته می‌شود.
@@ -28,7 +28,7 @@ object ModelDownloader {
 
     /**
      * @param urls به‌ترتیب اولویت؛ هرکدام که دانلود + تایید را کامل کرد برنده است.
-     * @param target فایل نهایی (مثلاً filesDir/models/silueta.onnx).
+     * @param target فایل نهایی (مثلاً filesDir/models/birefnet-lite.onnx).
      * @param expectedSize اندازه دقیق بایت؛ اگر سرور اندازه دیگری بدهد رد می‌شود.
      * @param expectedSha256 هش SHA-256 کامل فایل (حروف کوچک hex).
      * @param onProgress مقدار ۰..۱.
@@ -76,7 +76,7 @@ object ModelDownloader {
             val conn = (URL(url).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 15000; readTimeout = 30000
                 instanceFollowRedirects = true
-                setRequestProperty("User-Agent", "Anik/3.5.0 (Android)")
+                setRequestProperty("User-Agent", "Anik/3.9.0 (Android)")
                 if (done > 0) setRequestProperty("Range", "bytes=$done-")
             }
             val code = conn.responseCode

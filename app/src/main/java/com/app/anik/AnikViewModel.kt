@@ -43,8 +43,16 @@ class AnikViewModel(app: Application) : AndroidViewModel(app) {
     private val prefs by lazy { ctx.getSharedPreferences("anik_prefs", Context.MODE_PRIVATE) }
 
     // ───── انتخاب موتور و تم (v3.5؛ ذخیره می‌شوند) ─────
+    // v3.9: موتور ذخیره‌شده SILUETA (از نسخه‌های قبل) به BIREFNET منتقل می‌شود؛
+    // valueOf برای نام قدیمی خطا می‌داد و موتور بی‌سروصدا به AUTO برمی‌گشت.
     var enginePref by mutableStateOf(
-        runCatching { EnginePref.valueOf(prefs.getString("engine_pref", "AUTO") ?: "AUTO") }.getOrDefault(EnginePref.AUTO)
+        when (val stored = prefs.getString("engine_pref", "AUTO")) {
+            "SILUETA" -> {
+                prefs.edit().putString("engine_pref", EnginePref.BIREFNET.name).apply()
+                EnginePref.BIREFNET
+            }
+            else -> runCatching { EnginePref.valueOf(stored ?: "AUTO") }.getOrDefault(EnginePref.AUTO)
+        }
     )
         private set
     var darkTheme by mutableStateOf(prefs.getBoolean("dark_theme", true))
@@ -65,8 +73,8 @@ class AnikViewModel(app: Application) : AndroidViewModel(app) {
         resetResult()
         if (srcBitmap == null) return
         when (pref) {
-            EnginePref.SILUETA -> if (!SiluetaSegmenter.isInstalled(ctx)) {
-                toast("مدل Silueta نصب نیست؛ اول از همین صفحه دانلودش کن"); return
+            EnginePref.BIREFNET -> if (!BiRefNetSegmenter.isInstalled(ctx)) {
+                toast("مدل BiRefNet نصب نیست؛ اول از همین صفحه دانلودش کن"); return
             }
             EnginePref.ORMBG -> if (!OrmbgSegmenter.isInstalled(ctx)) {
                 toast("مدل ORMBG نصب نیست؛ اول از همین صفحه دانلودش کن"); return
@@ -124,11 +132,11 @@ class AnikViewModel(app: Application) : AndroidViewModel(app) {
         private set
 
     // ───── مدل‌های دانلودی ─────
-    var siluetaInstalled by mutableStateOf(SiluetaSegmenter.isInstalled(app.applicationContext))
+    var birefnetInstalled by mutableStateOf(BiRefNetSegmenter.isInstalled(app.applicationContext))
         private set
-    var siluetaBusy by mutableStateOf(false)
+    var birefnetBusy by mutableStateOf(false)
         private set
-    var siluetaProgress by mutableStateOf(0f)
+    var birefnetProgress by mutableStateOf(0f)
         private set
     var ormbgInstalled by mutableStateOf(OrmbgSegmenter.isInstalled(app.applicationContext))
         private set
@@ -141,9 +149,9 @@ class AnikViewModel(app: Application) : AndroidViewModel(app) {
     private var renderJob: Job? = null
     private var refineJob: Job? = null
     private var batchJob: Job? = null
-    private var siluetaJob: Job? = null
+    private var birefnetJob: Job? = null
     private var ormbgJob: Job? = null
-    @Volatile private var cancelSilueta = false
+    @Volatile private var cancelBirefnet = false
     @Volatile private var cancelOrmbg = false
     @Volatile private var cancelBatch = false
 
@@ -233,8 +241,8 @@ class AnikViewModel(app: Application) : AndroidViewModel(app) {
         if (s.isRecycled) return
         if (processing) return
         when (enginePref) {
-            EnginePref.SILUETA -> if (!SiluetaSegmenter.isInstalled(ctx)) {
-                toast("مدل Silueta نصب نیست؛ اول از همین صفحه دانلودش کن"); return
+            EnginePref.BIREFNET -> if (!BiRefNetSegmenter.isInstalled(ctx)) {
+                toast("مدل BiRefNet نصب نیست؛ اول از همین صفحه دانلودش کن"); return
             }
             EnginePref.ORMBG -> if (!OrmbgSegmenter.isInstalled(ctx)) {
                 toast("مدل ORMBG نصب نیست؛ اول از همین صفحه دانلودش کن"); return
@@ -452,37 +460,37 @@ class AnikViewModel(app: Application) : AndroidViewModel(app) {
 
     // ───── مدل‌های دانلودی ─────
 
-    fun downloadSilueta() {
-        if (siluetaBusy) return
-        cancelSilueta = false
-        siluetaJob?.cancel()
-        siluetaJob = viewModelScope.launch {
-            siluetaBusy = true; siluetaProgress = 0f
+    fun downloadBirefnet() {
+        if (birefnetBusy) return
+        cancelBirefnet = false
+        birefnetJob?.cancel()
+        birefnetJob = viewModelScope.launch {
+            birefnetBusy = true; birefnetProgress = 0f
             val ok = withContext(Dispatchers.IO) {
-                SiluetaSegmenter.download(ctx, { siluetaProgress = it }, { cancelSilueta })
+                BiRefNetSegmenter.download(ctx, { birefnetProgress = it }, { cancelBirefnet })
             }
-            siluetaBusy = false; siluetaInstalled = ok || SiluetaSegmenter.isInstalled(ctx)
+            birefnetBusy = false; birefnetInstalled = ok || BiRefNetSegmenter.isInstalled(ctx)
             toast(
-                if (ok) "مدل Silueta فعال شد — حالا جداسازی دقیق‌تر است"
-                else if (cancelSilueta) "دانلود لغو شد؛ می‌توانید بعداً ادامه دهید"
+                if (ok) "مدل BiRefNet فعال شد — حالا جداسازی دقیق‌تر است"
+                else if (cancelBirefnet) "دانلود لغو شد؛ می‌توانید بعداً ادامه دهید"
                 else "دانلود ناموفق بود؛ اینترنت را بررسی کنید"
             )
         }
     }
 
-    fun cancelSiluetaDownload() { cancelSilueta = true }
+    fun cancelBirefnetDownload() { cancelBirefnet = true }
 
-    fun removeSilueta() {
-        cancelSilueta = true
-        siluetaJob?.cancel()
+    fun removeBirefnet() {
+        cancelBirefnet = true
+        birefnetJob?.cancel()
         // v3.5: حذف مدل روی رشته IO انجام می‌شود؛ close() روی قفل استنتاج
         // صبر می‌کند و اگر روی رشته اصلی صدا زده شود، موقع پردازش ANR می‌داد.
         viewModelScope.launch(Dispatchers.IO) {
-            SiluetaSegmenter.remove(ctx)
+            BiRefNetSegmenter.remove(ctx)
             withContext(Dispatchers.Main) {
-                siluetaInstalled = false
-                if (enginePref == EnginePref.SILUETA) setEngine(EnginePref.AUTO)
-                toast("مدل Silueta حذف شد")
+                birefnetInstalled = false
+                if (enginePref == EnginePref.BIREFNET) setEngine(EnginePref.AUTO)
+                toast("مدل BiRefNet حذف شد")
             }
         }
     }
@@ -510,7 +518,7 @@ class AnikViewModel(app: Application) : AndroidViewModel(app) {
     fun removeOrmbg() {
         cancelOrmbg = true
         ormbgJob?.cancel()
-        // v3.5: مثل removeSilueta — حذف روی رشته IO تا وسط استنتاج ANR ندهد.
+        // v3.5: مثل removeBirefnet — حذف روی رشته IO تا وسط استنتاج ANR ندهد.
         viewModelScope.launch(Dispatchers.IO) {
             OrmbgSegmenter.remove(ctx)
             withContext(Dispatchers.Main) {
@@ -527,7 +535,7 @@ class AnikViewModel(app: Application) : AndroidViewModel(app) {
         // انجام نمی‌شود چون Jobهای در حال پردازش هنوز ممکن است آن‌ها را
         // بخوانند. حافظه native بیت‌مپ‌ها با GC آزاد می‌شود.
         buildJob?.cancel(); renderJob?.cancel(); refineJob?.cancel()
-        batchJob?.cancel(); siluetaJob?.cancel(); ormbgJob?.cancel()
+        batchJob?.cancel(); birefnetJob?.cancel(); ormbgJob?.cancel()
         AiSegmenter.close()
     }
 }

@@ -11,8 +11,8 @@ android {
         applicationId = "com.app.anik"
         minSdk = 29
         targetSdk = 35
-        versionCode = 13
-        versionName = "3.8.0"
+        versionCode = 14
+        versionName = "3.9.0"
         // فقط arm64-v8a: همه گوشی‌های جدید این معماری را دارند؛ حذف armeabi-v7a حجم APK را کم می‌کند.
         // تنها کتابخانه native پروژه LiteRT است که فایل .so آن با تراز 16KB ساخته شده
         // (با readelf تایید شده)؛ پس خطای 16KB گوگل‌پلی برنمی‌گردد.
@@ -58,7 +58,7 @@ dependencies {
     // litert-api هم لازم است (بدون آن خطای InterpreterFactoryImpl در اجرا).
     implementation("com.google.ai.edge.litert:litert:1.4.0")
     implementation("com.google.ai.edge.litert:litert-api:1.4.0")
-    // v3.4: ONNX Runtime برای Silueta (نسخه 1.22+ با تراز 16KB؛ بعد از بیلد با readelf چک کنید)
+    // v3.4: ONNX Runtime برای BiRefNet-Lite (نسخه 1.22+ با تراز 16KB؛ بعد از بیلد با readelf چک کنید)
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.22.0")
     // OpenCV حذف شد: کتابخانه‌های native آن (libopencv_java4.so و libc++_shared.so)
     // با صفحه‌های 16KB سازگار نبودند (خطای Google Play برای Android 15+)
