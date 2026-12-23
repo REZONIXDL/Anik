@@ -70,6 +70,7 @@ object AiSegmenter {
         appContext = context.applicationContext
         BiRefNetSegmenter.init(context)
         OrmbgSegmenter.init(context)
+        RealEsrganEnhancer.init(context)
         cleanupLegacySilueta(context)
     }
 

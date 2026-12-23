@@ -35,7 +35,7 @@ object ThemeEngine {
         val note: String
     )
 
-    private fun parseHex(h: String): Int = runCatching { Color.parseColor(h) }.getOrElse { Color.parseColor("#7C3AED") }
+    private fun parseHex(h: String): Int = runCatching { Color.parseColor(h) }.getOrElse { Color.parseColor("#0E7569") }
     private fun toHex(rgb: Int): String = String.format("#%06X", rgb and 0xFFFFFF)
 
     private fun hsv(rgb: Int): FloatArray {

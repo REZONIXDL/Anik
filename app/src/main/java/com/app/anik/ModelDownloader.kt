@@ -11,8 +11,8 @@ import java.security.MessageDigest
  * دانلود قابل‌ادامه (resume) با تایید SHA-256 — برای مدل‌های هوش مصنوعی.
  *
  * چرا این فایل جدا است:
- *  - هر دو مدل دانلودی (BiRefNet-Lite و ORMBG) همین منطق را می‌خواهند؛ تکرار کد در
- *    هر سگمنتر یعنی دو جای مختلف برای باگ.
+ *  - هر سه مدل دانلودی (BiRefNet-Lite و ORMBG و Real-ESRGAN) همین منطق را
+ *    می‌خواهند؛ تکرار کد در هر سگمنتر یعنی سه جای مختلف برای باگ.
  *  - ادامه دانلود: اگر اینترنت وسط ۱۷۶ مگابایت قطع شود، دفعه بعد از همان‌جا
  *    ادامه می‌دهد (هدر Range)؛ فایل نیمه‌کاره (.part) نگه داشته می‌شود.
  *  - لغو: حلقه خواندن هر ۶۴KB چک می‌کند؛ با لغو، فایل .part می‌ماند تا بعداً
@@ -76,7 +76,7 @@ object ModelDownloader {
             val conn = (URL(url).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 15000; readTimeout = 30000
                 instanceFollowRedirects = true
-                setRequestProperty("User-Agent", "Anik/3.9.0 (Android)")
+                setRequestProperty("User-Agent", "Anik/3.9.2 (Android)")
                 if (done > 0) setRequestProperty("Range", "bytes=$done-")
             }
             val code = conn.responseCode

@@ -21,10 +21,10 @@ import kotlin.math.sqrt
  * رنگ واقعی سایت برگردانده می‌شود (بدون تبدیل به رنگ‌های از پیش تعریف‌شده).
  */
 object ColorDetector {
-    val DEFAULT_COLOR = "#7C3AED"
+    val DEFAULT_COLOR = "#0E7569"
 
     private val KNOWN = linkedMapOf(
-        "rezonix" to "#7C3AED", "digikala" to "#EF394E", "technolife" to "#2563EB",
+        "rezonix" to "#8D3448", "digikala" to "#EF394E", "technolife" to "#2563EB",
         "shafa" to "#059669", "mobit" to "#2563EB", "divar" to "#A62626",
         "snapp" to "#00D170", "torob" to "#E5253B", "basalam" to "#FF6A00"
     )

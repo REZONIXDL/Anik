@@ -54,11 +54,15 @@ object BitmapUtils {
 }
 
 object Share {
-    fun saveToGallery(ctx: Context, bitmap: Bitmap): String {
-        val name = "Anik_Product_${System.currentTimeMillis()}.png"
+    // ذخیره در گالری (v3.9.1 — فرمت انتخابی: PNG یا JPG؛ با JPG کیفیت ۹۲
+    // و پسوند .jpg؛ فرمت JPG فقط وقتی استفاده می‌شود که شفافیت خاموش باشد
+    // — خود ViewModel با effectiveFormat این را تضمین می‌کند).
+    fun saveToGallery(ctx: Context, bitmap: Bitmap, format: String = "PNG"): String {
+        val jpg = format == "JPG"
+        val name = "Anik_Product_${System.currentTimeMillis()}." + if (jpg) "jpg" else "png"
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, name)
-            put(MediaStore.MediaColumns.MIME_TYPE, "image/png")
+            put(MediaStore.MediaColumns.MIME_TYPE, if (jpg) "image/jpeg" else "image/png")
             put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Anik")
             // IS_PENDING: تا نوشتن کامل نشود، گالری فایل نیمه‌کاره را نشان نمی‌دهد
             put(MediaStore.MediaColumns.IS_PENDING, 1)
@@ -68,7 +72,12 @@ object Share {
         try {
             val out = ctx.contentResolver.openOutputStream(uri)
                 ?: throw IllegalStateException("save failed")
-            out.use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            out.use {
+                bitmap.compress(
+                    if (jpg) Bitmap.CompressFormat.JPEG else Bitmap.CompressFormat.PNG,
+                    if (jpg) 92 else 100, it
+                )
+            }
         } catch (e: Throwable) {
             runCatching { ctx.contentResolver.delete(uri, null, null) }
             throw e

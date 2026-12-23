@@ -11,8 +11,8 @@ android {
         applicationId = "com.app.anik"
         minSdk = 29
         targetSdk = 35
-        versionCode = 14
-        versionName = "3.9.0"
+        versionCode = 16
+        versionName = "3.9.2"
         // فقط arm64-v8a: همه گوشی‌های جدید این معماری را دارند؛ حذف armeabi-v7a حجم APK را کم می‌کند.
         // تنها کتابخانه native پروژه LiteRT است که فایل .so آن با تراز 16KB ساخته شده
         // (با readelf تایید شده)؛ پس خطای 16KB گوگل‌پلی برنمی‌گردد.
